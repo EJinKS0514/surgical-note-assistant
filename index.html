@@ -1,0 +1,2023 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>外科病歷助手</title>
+<meta name="claude:search" content="An interactive surgical history-taking assistant for doctors and nurse practitioners. Choose ER or OPD, enter a chief complaint in English or Chinese, tick symptoms, fluid status and findings step by step, and it writes an English-only ER/OPD note or inpatient admission note with pertinent negatives, differential diagnoses, tentative diagnosis and a diagnostic, therapeutic and educational plan, with guideline tags beside options. Covers general, colorectal, breast, neuro, cardiovascular, thoracic and plastic surgery, including chemotherapy and CCRT admissions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Noto+Sans+TC:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1720);--ink:light-dark(#14202b,#e6edf3);--mut:light-dark(#5b6b78,#97a6b2);--line:light-dark(#d9e2e8,#26343f);--pri:light-dark(#0b5a7a,#5cc2e6);--pri2:light-dark(#e6f2f7,#132a36);--er:light-dark(#c8322a,#ff7b72);--er2:light-dark(#fdecea,#3a1a18);--card:light-dark(#f6f9fb,#16212b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;overflow-x:clip}
+header{background:var(--pri);color:#fff;padding:18px 20px 16px}
+:root[data-theme=dark] header{color:#06202b}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) header{color:#06202b}}
+header .w{max-width:1240px;margin:auto;display:flex;flex-wrap:wrap;gap:8px 24px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(26px,4vw,40px);line-height:1.05;margin:0;font-weight:800}
+header p{margin:4px 0 0;font-size:14px;opacity:.9;max-width:62ch}
+.warn{background:var(--er2);color:var(--ink);border-bottom:1px solid var(--line);padding:8px 20px;font-size:14px}
+.warn div{max-width:1240px;margin:auto}
+#phi{background:var(--er);color:#fff;padding:10px 20px;font-size:14.5px;font-weight:700;position:sticky;top:0;z-index:5}
+main{max-width:1240px;margin:auto;padding:16px;display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
+@media(min-width:1000px){main{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}#pv{position:sticky;top:12px;align-self:start;max-height:calc(100vh - 24px);overflow:auto}#fab{display:none}}
+nav.steps{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:10px}
+nav.steps button{flex:none;border:1px solid var(--line);background:var(--bg);color:var(--mut);border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;min-height:40px;cursor:pointer}
+nav.steps button.on{background:var(--pri);color:var(--bg);border-color:var(--pri);font-weight:600}
+nav.steps button.done{color:var(--pri);border-color:var(--pri)}
+.bot{display:flex;gap:10px;align-items:flex-start;margin:4px 0 14px}
+.bot b{flex:none;width:36px;height:36px;border-radius:50%;background:var(--pri);color:var(--bg);display:grid;place-items:center;font-size:14px}
+.bot p{margin:0;background:var(--pri2);border-radius:4px 14px 14px 14px;padding:9px 14px;font-weight:600}
+section.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+h2{font-size:17px;margin:0 0 4px}
+h3{font-size:15px;margin:14px 0 6px;color:var(--pri)}
+.hint{font-size:13px;color:var(--mut);margin:0 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:8px 12px;font:inherit;font-size:15px;min-height:44px;cursor:pointer;text-align:start}
+.chip.on{background:var(--pri);border-color:var(--pri);color:var(--bg)}
+.chip.neg{border-style:dashed;color:var(--mut)}
+.chip.add{color:var(--pri);border-style:dashed}
+.rt{display:block;font-size:12px;font-weight:600;color:var(--pri);margin-top:2px}
+.chip.on .rt{color:var(--bg);opacity:.9}
+.big{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.big button{border:2px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:16px;font:inherit;font-size:20px;font-weight:800;cursor:pointer;min-height:80px}
+.big button small{display:block;font-size:13px;font-weight:400;color:var(--mut)}
+.big button.on.er{border-color:var(--er);background:var(--er2)}
+.big button.on.op{border-color:var(--pri);background:var(--pri2)}
+label.f{display:block;font-size:14px;color:var(--mut);margin:8px 0 4px}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 11px;width:100%;min-height:44px}
+input.bad,textarea.bad{border:2px solid var(--er);background:var(--er2)}
+.tpv{font-size:13.5px;margin-top:4px;padding:6px 10px;border-left:3px solid var(--pri);background:var(--pri2);border-radius:4px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.tpv b{font-family:Figtree,"Noto Sans TC",sans-serif;color:var(--pri)}.tpv small{color:var(--mut);font-family:Figtree,"Noto Sans TC",sans-serif}
+textarea{min-height:80px;resize:vertical}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+.nav{display:flex;justify-content:space-between;gap:10px;margin-top:6px}
+.btn{border:0;background:var(--pri);color:var(--bg);font:inherit;font-weight:600;border-radius:10px;padding:10px 20px;min-height:46px;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--pri);border:1px solid var(--pri)}
+.btn:disabled{opacity:.4;cursor:default}
+.grp{font-size:13px;color:var(--mut);margin:12px 0 6px;font-weight:600}
+.fmt{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}.fmt span{font-size:14px;color:var(--mut);font-weight:600}
+#pv{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;scroll-margin-top:10px}
+#pv .top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap}
+#cjk{font-size:12px;color:var(--mut)}
+#note{white-space:pre-wrap;font:14px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:0;overflow-wrap:anywhere}
+#final{min-height:460px;font:14px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:6px;background:var(--pri2);color:var(--pri)}
+.tag.er{background:var(--er2);color:var(--er)}
+ol.refs{padding-left:20px;font-size:14px}
+ol.refs li{margin:4px 0}
+ol.refs a{color:var(--pri)}
+.legend{font-size:13px;color:var(--mut);display:flex;gap:14px;flex-wrap:wrap;margin-bottom:6px}
+.warnbox{color:var(--er);font-size:14px;font-weight:600}
+.plan li{list-style:none;margin:0 0 6px}
+.plan ul{padding:0;margin:0}
+#fab{position:fixed;right:16px;bottom:16px;z-index:6;border:0;border-radius:999px;background:var(--pri);color:var(--bg);font:inherit;font-weight:700;padding:12px 18px;min-height:48px;box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer}
+footer{max-width:1240px;margin:0 auto;padding:10px 16px 80px;font-size:13px;color:var(--mut)}
+@media(prefers-reduced-motion:no-preference){.chip,.btn{transition:background .12s}}
+</style>
+</head>
+<body>
+<header><div class="w"><div><h1>外科病歷助手</h1><p>選急診或門診 → 輸入主訴（中英皆可）→ 逐步勾選 → 產出純英文病歷（ER/OPD note 或住院病歷），選項旁附指引出處</p></div><span id="mode" class="tag">ER</span></div></header>
+<div class="warn"><div>僅供臨床輔助，內容須由醫師依臨床判斷審閱修改。請勿輸入姓名、身分證、病歷號、生日等可識別資料（PHI）；偵測到身分證/居留證號或 8 碼以上數字會自動攔截。所有內容只在本瀏覽器內處理，不會上傳。</div></div>
+<div id="phi" hidden role="alert">⚠️ 偵測到疑似個資（身分證/居留證號或 8 碼以上數字），該欄內容已攔截、不寫入病歷，請刪除後再繼續。</div>
+<main>
+<div id="wiz"><nav class="steps" id="steps"></nav><div id="stage"></div></div>
+<aside id="pv"><div class="top"><h2>病歷預覽</h2><span id="cjk"></span><button class="btn ghost" id="cp1" type="button">複製</button></div><pre id="note"></pre></aside>
+</main>
+<button id="fab" type="button">📄 看病歷預覽</button>
+<footer>指引摘要依各主訴列出之文獻整理（查核日期 2026-12-15）；📖 標籤代表該選項有相關指引，數值門檻請以原文為準。指引會更新，請以最新版本及院內規範為準。中文輸入以離線規則式翻譯轉英文，請於第 7 步確認全文。依 Denham et al. (J Abdom Wall Surg 2026) 建議：AI/範本產出需人工查核、勿輸入 PHI、臨床決策仍由醫師負責。</footer>
+<script>
+const C=[
+{id:'rlq',sp:'一般外科',n:'RLQ abdominal pain',kw:'rlq|right lower|appendic|右下腹|闌尾',
+ch:[['Onset','sudden|gradual','{} in onset'],['Character','dull|colicky|sharp|cramping','{} in character'],['Course','initially periumbilical then migrated to the RLQ|localized at the RLQ from onset','{}'],['Aggravated by','walking|coughing|movement|eating','aggravated by {}']],
+sy:'fever|chills|anorexia|nausea|vomiting|diarrhea|constipation|dysuria|urinary frequency|gross hematuria|right flank pain|abnormal vaginal discharge|abnormal vaginal bleeding',
+hx:'previous appendectomy|inflammatory bowel disease|urolithiasis|pelvic inflammatory disease|missed menstrual period',
+pe:'McBurney point tenderness|rebound tenderness|muscle guarding|Rovsing sign|psoas sign|obturator sign|palpable RLQ mass|right CVA knocking tenderness|cervical motion tenderness',
+lab:'WBC elevated with left shift|CRP elevated|urinalysis unremarkable|pyuria/hematuria on urinalysis|urine beta-hCG negative',
+img:'CT abdomen: dilated appendix (>6 mm) with periappendiceal fat stranding|CT abdomen: appendicolith|CT abdomen: periappendiceal abscess / free air|Abdominal sonography: non-compressible tubular structure at RLQ|CT abdomen: normal appendix, no acute abdominal lesion',
+ddx:'Acute appendicitis|Mesenteric lymphadenitis|Right ureteral stone|Pelvic inflammatory disease|Ovarian torsion / ruptured ovarian cyst|Ectopic pregnancy|Terminal ileitis (Crohn disease)|Right colonic diverticulitis',
+dx:{
+'Acute appendicitis':{d:'CBC/DC, CRP, urinalysis; beta-hCG for women of childbearing age|Clinical score (Alvarado or AIR score) to stratify risk|Ultrasound first-line (especially in children/pregnancy); CT abdomen with contrast when diagnosis uncertain in adults',t:'NPO, IV fluid hydration, analgesics (opioids acceptable, do not delay diagnosis)|Preoperative IV antibiotics|Laparoscopic appendectomy (preferred)|Non-operative management with antibiotics may be offered for selected uncomplicated appendicitis without appendicolith after shared decision-making',e:'Explain diagnosis, surgical risks and benefits|If non-operative: risk of recurrence and possible later appendectomy|Early ambulation and wound care after surgery|Return if fever, worsening pain or vomiting'},
+'Complicated appendicitis (perforation / abscess)':{d:'CT abdomen with contrast to define abscess / perforation|Blood culture if septic',t:'Broad-spectrum IV antibiotics covering Gram-negative and anaerobes|Percutaneous drainage for periappendiceal abscess when feasible|Laparoscopic appendectomy; peritoneal lavage not routinely needed, suction of purulent fluid|Short-course postoperative antibiotics after source control',e:'Explain higher risk of intra-abdominal abscess and wound infection|If treated non-operatively with abscess in age >40: interval colonoscopy and CT to exclude neoplasm'},
+'Right ureteral stone':{d:'Urinalysis, renal function|Non-contrast CT KUB or KUB + renal sonography',t:'NSAIDs for renal colic|Medical expulsive therapy (alpha-blocker) for distal stone 5-10 mm|Urology consultation; urgent decompression if obstruction with infection',e:'Hydration, strain urine|Return if fever, anuria or intractable pain'}},
+ref:[['WSES Jerusalem guidelines for acute appendicitis, 2020 update (Di Saverio S, et al. World J Emerg Surg 2020;15:27)','https://pmc.ncbi.nlm.nih.gov/articles/PMC7386163/']]},
+
+{id:'ruq',sp:'一般外科',n:'RUQ abdominal pain',kw:'ruq|right upper|gallbladder|cholecyst|膽|右上腹',
+ch:[['Onset','sudden|gradual','{} in onset'],['Character','dull|colicky|sharp|constant','{} in character'],['Radiation','to the right shoulder|to the back|no radiation','radiating {}'],['Aggravated by','fatty meals|eating|deep breathing','aggravated by {}']],
+sy:'fever|chills|nausea|vomiting|jaundice|tea-colored urine|acholic stool|itching|anorexia|body weight loss',
+hx:'known gallstones|previous episodes of biliary colic|previous ERCP|heavy alcohol intake|chronic hepatitis B/C',
+pe:'Murphy sign|RUQ tenderness|rebound tenderness|palpable gallbladder|icteric sclera|hepatomegaly',
+lab:'WBC elevated|CRP elevated|total/direct bilirubin elevated|ALP and GGT elevated|AST/ALT elevated|lipase within normal limits',
+img:'Abdominal sonography: gallstones with GB wall thickening (>4 mm), pericholecystic fluid, sonographic Murphy sign|Abdominal sonography: dilated CBD|CT abdomen: distended GB with wall thickening and pericholecystic fat stranding|MRCP: CBD stone',
+ddx:'Acute cholecystitis|Symptomatic cholelithiasis (biliary colic)|Choledocholithiasis / acute cholangitis|Acute pancreatitis|Liver abscess|Peptic ulcer disease|Right lower lobe pneumonia',
+dx:{
+'Acute cholecystitis':{d:'CBC/DC, CRP, liver function, bilirubin, lipase|Abdominal sonography (first-line)|Severity grading by Tokyo Guidelines 2018 (Grade I/II/III); blood culture for Grade II/III|Assess surgical risk (Charlson comorbidity index, ASA-PS)',t:'NPO, IV fluid, analgesics|IV antibiotics|Grade I/II with acceptable surgical risk: early laparoscopic cholecystectomy|High surgical risk or failed medical treatment: percutaneous transhepatic gallbladder drainage, delayed cholecystectomy|Grade III: organ support; early cholecystectomy only in selected patients at experienced centers, otherwise drainage',e:'Explain disease course, surgery and possible conversion to open|Low-fat diet before surgery|Return if fever, jaundice or worsening pain'},
+'Choledocholithiasis / acute cholangitis':{d:'Bilirubin, ALP, GGT; blood culture|Tokyo Guidelines 2018 diagnostic criteria and severity grading|MRCP or EUS if intermediate risk; ERCP if high risk',t:'IV antibiotics, fluid resuscitation|Biliary drainage by ERCP (urgent for moderate-severe cholangitis)|Cholecystectomy after clearance of CBD stones',e:'Explain need for staged procedures|Return if fever, chills or jaundice recur'},
+'Symptomatic cholelithiasis (biliary colic)':{d:'Abdominal sonography|Liver function to exclude CBD stone',t:'Analgesics (NSAIDs)|Elective laparoscopic cholecystectomy',e:'Low-fat diet|Return if persistent pain >6 h, fever or jaundice'}},
+ref:[['Tokyo Guidelines 2018: diagnostic criteria and severity grading of acute cholecystitis (Yokoe M, et al. J Hepatobiliary Pancreat Sci 2018)','https://pubmed.ncbi.nlm.nih.gov/29032636/']]},
+
+{id:'epi',sp:'一般外科',n:'Epigastric pain',kw:'epigastr|upper abdom|上腹|胃|perforat|pancrea',
+ch:[['Onset','sudden|gradual','{} in onset'],['Character','dull|sharp|burning|stabbing|constant','{} in character'],['Radiation','to the back|to the whole abdomen|no radiation','radiating {}'],['Aggravated by','eating|movement|lying supine','aggravated by {}']],
+sy:'nausea|vomiting|hematemesis|melena|abdominal distension|fever|chest pain|dyspnea|diaphoresis|body weight loss',
+hx:'NSAID use|corticosteroid use|heavy alcohol intake|history of peptic ulcer disease|known gallstones|smoking|hypertriglyceridemia',
+pe:'epigastric tenderness|diffuse rebound tenderness|board-like rigidity|diminished bowel sounds|abdominal distension|Cullen sign or Grey Turner sign',
+lab:'WBC elevated|CRP elevated|lipase >3 times upper limit of normal|serum lactate elevated|triglyceride and calcium within normal limits|troponin negative; ECG without ST-T change',
+img:'Erect CXR: free air under the diaphragm|CT abdomen: pneumoperitoneum with ascites near the duodenum|CT abdomen: peripancreatic inflammation and fluid collection|Abdominal sonography: gallstones',
+ddx:'Perforated peptic ulcer|Acute pancreatitis|Peptic ulcer disease|Acute cholecystitis|Acute coronary syndrome (inferior wall MI)|Acute aortic dissection|Acute mesenteric ischemia',
+dx:{
+'Perforated peptic ulcer':{d:'CBC, CRP, lactate, renal function, coagulation|Erect CXR; CT abdomen when diagnosis uncertain|Blood type and screen',t:'NPO, nasogastric decompression, fluid resuscitation|IV proton pump inhibitor|Broad-spectrum IV antibiotics|Emergency surgery: laparoscopic or open simple closure with omental patch|Non-operative management only for selected stable patients with sealed perforation',e:'Test and eradicate H. pylori|Avoid NSAIDs, stop smoking and alcohol|Follow-up endoscopy to exclude malignancy (especially gastric ulcer)'},
+'Acute pancreatitis':{d:'Diagnosis by 2 of 3: typical pain, lipase/amylase >3x ULN, characteristic imaging|Abdominal sonography for gallstones; triglyceride, calcium, alcohol history|Contrast CT only if diagnosis unclear or no improvement after 48-72 h',t:'Moderate goal-directed IV fluid (lactated Ringer solution)|Analgesia|Early oral feeding as tolerated (within 24-48 h); enteral rather than parenteral nutrition if needed|No prophylactic antibiotics in sterile necrosis|Urgent ERCP only if concomitant cholangitis|Mild gallstone pancreatitis: cholecystectomy during the same admission',e:'Alcohol and smoking cessation|Low-fat diet; control triglyceride|Explain warning signs of complications'}},
+ref:[['Perforated and bleeding peptic ulcer: WSES guidelines (Tarasconi A, et al. World J Emerg Surg 2020;15:3)','https://pmc.ncbi.nlm.nih.gov/articles/PMC6947898/'],['ACG Guidelines: Management of Acute Pancreatitis (Tenner S, et al. Am J Gastroenterol 2024)','https://www.mdcalc.com/guidelines/10120/acg/management-acute-pancreatitis']]},
+
+{id:'sbo',sp:'一般外科',n:'Abdominal distension with vomiting',kw:'distension|distention|obstruct|ileus|vomit|腸阻塞|脹',
+ch:[['Onset','sudden|gradual','{} in onset'],['Pain','colicky|constant|mild','{} abdominal pain'],['Vomitus','bilious|feculent|food content','{} vomitus']],
+sy:'cessation of flatus|cessation of stool passage|nausea|vomiting|abdominal pain|fever|bloody stool|change in bowel habits|body weight loss',
+hx:'previous abdominal surgery|known abdominal wall or groin hernia|known malignancy|previous episodes of bowel obstruction|radiotherapy to abdomen/pelvis',
+pe:'abdominal distension|high-pitched bowel sounds|hypoactive bowel sounds|tympanic percussion|diffuse tenderness|peritoneal signs|surgical scar|irreducible hernia at groin or abdominal wall|empty rectum on digital rectal exam',
+lab:'WBC elevated|serum lactate elevated|hypokalemia|BUN/Cr elevated (prerenal)|metabolic alkalosis on blood gas',
+img:'KUB: dilated small bowel loops with multiple air-fluid levels|CT abdomen: dilated small bowel with transition point, likely adhesion|CT abdomen: closed-loop obstruction with decreased bowel wall enhancement and mesenteric fluid|CT abdomen: colonic mass with proximal colon dilatation',
+ddx:'Adhesive small bowel obstruction|Incarcerated hernia|Malignant large bowel obstruction|Sigmoid volvulus|Paralytic ileus|Internal hernia',
+dx:{
+'Adhesive small bowel obstruction':{d:'CBC, electrolytes, renal function, lactate|CT abdomen with contrast to detect strangulation / ischemia|Water-soluble contrast challenge with abdominal film at 24 h (contrast reaching colon predicts resolution)',t:'NPO, nasogastric decompression|IV fluid and electrolyte correction; Foley for urine output if needed|Non-operative trial in absence of peritonitis or strangulation, usually up to 72 h|Surgery (laparoscopic or open adhesiolysis) for peritonitis, strangulation, or failed non-operative management',e:'Explain risk of recurrence|Return if vomiting, distension or no flatus recur'},
+'Incarcerated hernia':{d:'CT abdomen if diagnosis uncertain; lactate',t:'Emergency hernia repair; bowel resection if non-viable|Gentle reduction only if no signs of strangulation',e:'Explain risk of strangulation and bowel resection'},
+'Malignant large bowel obstruction':{d:'CT abdomen/pelvis with contrast; CEA|Colonoscopy and biopsy when feasible',t:'Decompression: resection with or without stoma, diverting stoma, or colonic stent as bridge to surgery (case-by-case)|Multidisciplinary oncology care',e:'Explain stoma care if created|Discuss staging and further oncologic treatment'}},
+ref:[['Bologna guidelines for adhesive small bowel obstruction, 2017 update (Ten Broek RPG, et al. World J Emerg Surg 2018;13:24)','https://pmc.ncbi.nlm.nih.gov/articles/PMC6006983/']]},
+
+{id:'groin',sp:'一般外科',n:'Groin bulge',kw:'groin|inguinal|hernia|疝氣|鼠蹊',
+ch:[['Side','right|left|bilateral','{} side'],['Behavior','reducible on lying down|enlarges on standing or straining|irreducible','{}']],
+sy:'groin pain|scrotal swelling|nausea|vomiting|abdominal distension|constipation',
+hx:'chronic cough|chronic constipation|voiding difficulty (BPH)|heavy lifting work|previous hernia repair',
+pe:'reducible groin bulge|positive cough impulse|irreducible tender groin mass|skin erythema over the bulge|bulge located below the inguinal ligament|transillumination-positive scrotal mass',
+lab:'CBC within normal limits|serum lactate elevated',
+img:'Groin sonography: hernia sac containing omentum/bowel on Valsalva|CT abdomen/pelvis: incarcerated bowel in hernia sac',
+ddx:'Indirect inguinal hernia|Direct inguinal hernia|Femoral hernia|Inguinal lymphadenopathy|Hydrocele / spermatic cord lipoma|Saphena varix',
+dx:{
+'Indirect inguinal hernia':{d:'Diagnosis mainly by physical examination; sonography if uncertain|Preoperative evaluation for anesthesia',t:'Elective mesh repair: Lichtenstein or laparoendoscopic (TEP/TAPP)|Watchful waiting acceptable for men with minimal or no symptoms|Emergency repair if incarcerated or strangulated',e:'Explain signs of incarceration (painful irreducible bulge, vomiting) and return immediately|Treat chronic cough and constipation|Activity resumption as tolerated after repair'},
+'Femoral hernia':{d:'Sonography or CT if uncertain',t:'Early repair (higher risk of incarceration/strangulation); laparoendoscopic approach preferred in elective setting|Emergency repair if incarcerated',e:'Explain high strangulation risk and need for timely surgery'}},
+ref:[['HerniaSurge Group. International guidelines for groin hernia management (Hernia 2018;22:1-165)','https://pmc.ncbi.nlm.nih.gov/articles/PMC5809582/'],['Update of the international HerniaSurge guidelines for groin hernia management (2023)','https://pmc.ncbi.nlm.nih.gov/articles/PMC10588975/']]},
+
+{id:'hema',sp:'大腸直腸外科',n:'Bloody stool (hematochezia)',kw:'blood|bleed|hematochez|rectal bleed|血便|痔',
+ch:[['Color','bright red|dark red / maroon|mixed with stool','{} blood'],['Pattern','blood on toilet paper|dripping after defecation|mixed with stool','{}'],['Defecation','painful|painless','{} defecation']],
+sy:'anal pain during defecation|prolapsing anal mass|change in bowel habits|narrowing of stool caliber|tenesmus|mucous discharge|abdominal pain|dizziness|body weight loss|constipation',
+hx:'family history of colorectal cancer|anticoagulant/antiplatelet use|inflammatory bowel disease|previous colonoscopy|previous hemorrhoid treatment',
+pe:'conjunctival pallor|external hemorrhoids|prolapsed internal hemorrhoids|posterior midline anal fissure|sentinel pile|palpable rectal mass on DRE|blood-stained glove on DRE|palpable abdominal mass',
+lab:'Hb decreased|microcytic anemia|CEA elevated|coagulation profile within normal limits',
+img:'Anoscopy: grade II internal hemorrhoids|Colonoscopy: circumferential mass at __ cm from anal verge, biopsy taken|CT chest/abdomen/pelvis: no distant metastasis|MRI pelvis (rectal cancer protocol): T3N1|Colonoscopy: diverticulosis with active bleeding',
+ddx:'Internal hemorrhoids|Anal fissure|Colorectal cancer|Colonic diverticular bleeding|Inflammatory bowel disease|Angiodysplasia|Ischemic colitis',
+dx:{
+'Internal hemorrhoids':{d:'Anoscopy; grade the hemorrhoids (Goligher I-IV)|Colonoscopy if age-appropriate screening due, red-flag symptoms, or bleeding without clear source',t:'Fiber supplement and adequate fluid intake; treat constipation|Topical agents for symptom relief|Office procedures (rubber band ligation preferred) for grade I-III failing conservative treatment|Excisional hemorrhoidectomy for grade III-IV or failed office treatment',e:'Avoid straining and prolonged sitting on toilet|Warm sitz baths|Return if massive bleeding or severe pain'},
+'Anal fissure':{d:'Gentle perianal inspection; avoid painful DRE|Atypical (lateral) fissure: consider Crohn disease, infection, malignancy',t:'Fiber, sitz baths, topical analgesics|Topical calcium channel blocker or nitrate|Botulinum toxin injection or lateral internal sphincterotomy for chronic refractory fissure',e:'Soft stool, avoid straining|Explain chronic course and treatment options'},
+'Colorectal cancer':{d:'Colonoscopy with biopsy (complete colon evaluation)|CEA, CBC|CT chest/abdomen/pelvis for staging; MRI pelvis for rectal cancer|Multidisciplinary team discussion',t:'Colon cancer: surgical resection with en bloc regional lymphadenectomy|Locally advanced rectal cancer: neoadjuvant therapy before total mesorectal excision|Adjuvant chemotherapy per pathologic stage',e:'Explain staging, treatment and possible stoma|Genetic counseling if family history suggests hereditary syndrome|Surveillance schedule after treatment'}},
+ref:[['ASCRS clinical practice guidelines for management of hemorrhoids (summary: Am Fam Physician 2025)','https://www.aafp.org/afp/2025/1200/practice-guidelines-hemorrhoids.html'],['ASCRS hemorrhoid guideline 2018 (Davis BR, et al. Dis Colon Rectum 2018;61:284-292)','https://pubmed.ncbi.nlm.nih.gov/29420423/']]},
+
+{id:'peri',sp:'大腸直腸外科',n:'Perianal pain with swelling',kw:'perianal|anal pain|abscess|肛門|膿瘍|廔管|fistula',
+ch:[['Onset','sudden|gradual','{} in onset'],['Pain','throbbing|constant|worse on sitting','{} pain']],
+sy:'fever|chills|purulent discharge|pain on sitting|pain on defecation|rectal bleeding|urinary retention|constipation',
+hx:'diabetes mellitus|Crohn disease|immunosuppression|previous perianal abscess drainage|previous anal fistula',
+pe:'perianal erythema|fluctuant tender perianal mass|induration|external opening with pus discharge|tender bulging on DRE|crepitus or skin necrosis',
+lab:'WBC elevated|CRP elevated|blood glucose elevated|HbA1c elevated',
+img:'CT pelvis: perianal / ischiorectal abscess|MRI pelvis: complex fistula tract|Endoanal sonography: intersphincteric abscess',
+ddx:'Perianal abscess|Ischiorectal abscess|Fistula-in-ano|Thrombosed external hemorrhoid|Pilonidal abscess|Fournier gangrene',
+dx:{
+'Perianal abscess':{d:'Clinical diagnosis; CT/MRI or endoanal sonography for suspected deep or complex abscess|Blood sugar check',t:'Prompt incision and drainage|Antibiotics if cellulitis, systemic signs, or immunosuppression|Primary fistulotomy for simple fistula found during drainage (selected); seton for complex fistula',e:'Warm sitz baths and wound care|Explain risk of recurrence or fistula formation|Glycemic control'},
+'Fournier gangrene':{d:'CBC, CRP, lactate, glucose, renal function; blood culture|CT if extent unclear (do not delay surgery)',t:'Emergency radical debridement, repeated as needed|Broad-spectrum IV antibiotics|Resuscitation; ICU care',e:'Explain life-threatening nature and need for repeated surgery'}},
+ref:[['ASCRS clinical practice guidelines: anorectal abscess, fistula-in-ano, and rectovaginal fistula (Gaertner WB, et al. Dis Colon Rectum 2022)','https://guidelinecentral.com/guideline/1971902']]},
+
+{id:'llq',sp:'大腸直腸外科',n:'LLQ abdominal pain',kw:'llq|left lower|diverticul|左下腹|憩室',
+ch:[['Onset','sudden|gradual','{} in onset'],['Character','dull|sharp|colicky|constant','{} in character']],
+sy:'fever|chills|nausea|vomiting|diarrhea|constipation|rectal bleeding|dysuria|pneumaturia or fecaluria|body weight loss',
+hx:'previous diverticulitis|known diverticulosis|immunosuppression|previous colonoscopy',
+pe:'LLQ tenderness|rebound tenderness|muscle guarding|palpable LLQ mass|abdominal distension',
+lab:'WBC elevated|CRP elevated|urinalysis unremarkable',
+img:'CT abdomen: sigmoid diverticulitis with pericolic fat stranding|CT abdomen: pericolic abscess (__ cm)|CT abdomen: free air with diffuse peritoneal fluid',
+ddx:'Sigmoid diverticulitis|Colorectal cancer|Ischemic colitis|Left ureteral stone|Pelvic inflammatory disease / ovarian lesion|Infectious colitis|Inflammatory bowel disease',
+dx:{
+'Sigmoid diverticulitis':{d:'CBC, CRP; CT abdomen/pelvis with contrast to classify uncomplicated vs complicated|Colonoscopy after resolution of complicated episode or if not recently done',t:'Uncomplicated, immunocompetent: selective use of antibiotics, outpatient care possible|Large abscess: percutaneous drainage plus antibiotics|Diffuse peritonitis: emergency surgery (Hartmann procedure or resection with primary anastomosis ± diverting stoma)|Elective sigmoid colectomy: individualized, not based on number of episodes alone',e:'High-fiber diet|Return if fever, worsening pain or unable to eat'}},
+ref:[['ASCRS clinical practice guidelines for left-sided colonic diverticulitis (Hall J, et al. Dis Colon Rectum 2020;63:728-747)','https://medicalxpress.com/news/2020-05-treatment-diverticulitis-ascrs-guidelines-published.html']]},
+
+{id:'breast',sp:'乳房外科',n:'Breast lump',kw:'breast|lump|乳房|腫塊|nipple',
+ch:[['Side','right|left|bilateral','{} breast'],['Course','noted incidentally|progressively enlarging|fluctuates with menstrual cycle','{}']],
+sy:'breast pain|nipple discharge|bloody nipple discharge|nipple retraction|skin changes|axillary lump|fever|body weight loss|bone pain',
+hx:'family history of breast or ovarian cancer|known BRCA mutation|previous breast biopsy|hormone replacement therapy|currently breastfeeding',
+pe:'well-circumscribed mobile mass|hard irregular fixed mass|skin dimpling / peau d orange|nipple retraction|palpable axillary lymph node|local erythema with warmth|fluctuance',
+lab:'Tumor markers (CEA, CA15-3) within normal limits|core needle biopsy: invasive ductal carcinoma, ER+/PR+/HER2-',
+img:'Breast sonography: hypoechoic irregular mass __ cm, BI-RADS 4|Breast sonography: oval circumscribed mass, BI-RADS 3|Mammography: spiculated mass with microcalcifications, BI-RADS 5|Breast sonography: abscess collection',
+ddx:'Fibroadenoma|Fibrocystic change / breast cyst|Breast cancer|Phyllodes tumor|Breast abscess / mastitis|Fat necrosis',
+dx:{
+'Breast cancer':{d:'Imaging by age: <30 sonography first; 30-39 sonography and/or mammography; >=40 diagnostic mammography/DBT plus sonography|Image-guided core needle biopsy; ER, PR, HER2, Ki-67|Staging work-up by clinical stage; breast MRI in selected cases|Multidisciplinary team discussion',t:'Breast-conserving surgery with radiotherapy or mastectomy; sentinel lymph node biopsy for clinically node-negative axilla|Neoadjuvant systemic therapy for selected cases (e.g., HER2-positive or triple-negative, larger tumors)|Adjuvant endocrine, chemotherapy, anti-HER2 or radiotherapy per pathology',e:'Explain diagnosis and treatment options, including reconstruction|Genetic counseling if family history suggests hereditary cancer|Psychological support'},
+'Fibroadenoma':{d:'Sonography; core needle biopsy if imaging indeterminate or enlarging',t:'Observation with sonography follow-up for BI-RADS 3 lesion|Excision for enlarging, large or symptomatic lesions, or to exclude phyllodes tumor',e:'Breast self-awareness; follow-up imaging schedule'},
+'Breast abscess / mastitis':{d:'Sonography to identify abscess; culture of aspirate',t:'Antibiotics covering S. aureus|Sonography-guided needle aspiration or incision and drainage',e:'Continue breastfeeding or pumping when possible|Return if fever persists'}},
+ref:[['ACR Appropriateness Criteria: Palpable Breast Masses, 2022 update','https://acsearch.acr.org/docs/69495/Narrative/']]},
+
+{id:'head',sp:'神經外科',n:'Head injury',kw:'head|trauma|頭|腦|ich|tbi|fall',
+ch:[['Mechanism','fall from standing height|fall from height|motor vehicle collision|assault','after {}'],['LOC','with loss of consciousness|without loss of consciousness|loss of consciousness uncertain','{}']],
+sy:'loss of consciousness|post-traumatic amnesia|headache|vomiting (2 or more episodes)|seizure|dizziness|blurred vision|limb weakness|neck pain|clear fluid from nose or ear',
+hx:'anticoagulant/antiplatelet use|alcohol intoxication|coagulopathy|previous brain surgery',
+pe:'scalp laceration|scalp hematoma|anisocoria|focal limb weakness|periorbital ecchymosis (raccoon eyes)|retroauricular ecchymosis (Battle sign)|hemotympanum|cervical spine midline tenderness',
+lab:'coagulation profile within normal limits|blood alcohol level elevated|platelet count within normal limits',
+img:'Brain CT: no intracranial hemorrhage or skull fracture|Brain CT: biconvex hyperdensity (epidural hematoma) with midline shift __ mm|Brain CT: crescent-shaped acute subdural hematoma, thickness __ mm|Brain CT: traumatic subarachnoid hemorrhage|CT cervical spine: no fracture',
+ddx:'Concussion (mild traumatic brain injury)|Epidural hematoma|Acute subdural hematoma|Traumatic subarachnoid hemorrhage|Cerebral contusion|Skull fracture|Cervical spine injury',
+dx:{
+'Concussion (mild traumatic brain injury)':{d:'Apply Canadian CT Head Rule to decide on brain CT|Serial GCS and neurologic checks',t:'Analgesics (avoid antiplatelet effect)|Observation; discharge with responsible adult if CT negative and stable',e:'Head injury instructions: return if worsening headache, repeated vomiting, drowsiness, weakness or seizure|Gradual return to activity'},
+'Acute subdural hematoma':{d:'Brain CT; coagulation profile; type and screen|Neurosurgical evaluation of GCS, pupils, thickness and midline shift',t:'Reverse anticoagulation|Surgical evacuation (craniotomy) for thickness >10 mm or midline shift >5 mm regardless of GCS, or neurologic deterioration|Severe TBI: maintain SBP >=100-110 mmHg, avoid hypoxia; ICP monitoring for GCS 3-8 with abnormal CT|ICU care',e:'Explain prognosis and surgical risks to family'},
+'Epidural hematoma':{d:'Brain CT; coagulation profile',t:'Craniotomy for volume >30 mL regardless of GCS|Small EDH without deficit: close observation with repeat CT',e:'Explain risk of rapid deterioration'}},
+ref:[['Guidelines for the Management of Severe TBI, 4th edition (Carney N, et al. Neurosurgery 2017;80:6-15)','https://braintrauma.org/s/Management_of_Severe_TBI_4th_Edition.pdf'],['Canadian CT Head Rule (Stiell IG, et al. Lancet 2001;357:1391-6)','']]},
+
+{id:'sah',sp:'神經外科',n:'Sudden severe headache',kw:'headache|thunderclap|sah|頭痛|aneurysm',
+ch:[['Onset','sudden (thunderclap, peak within 1 minute)|gradual','{} onset'],['Severity','worst headache of life|moderate','{}']],
+sy:'loss of consciousness|nausea|vomiting|neck stiffness|photophobia|seizure|diplopia|limb weakness|fever',
+hx:'hypertension|smoking|family history of intracranial aneurysm|polycystic kidney disease|sympathomimetic drug use',
+pe:'neck stiffness|oculomotor nerve palsy|focal neurologic deficit|altered consciousness|papilledema',
+lab:'coagulation profile within normal limits|electrolytes: hyponatremia',
+img:'Brain CT: subarachnoid hemorrhage in basal cisterns|CTA: saccular aneurysm at __|Lumbar puncture: xanthochromia',
+ddx:'Aneurysmal subarachnoid hemorrhage|Hypertensive intracerebral hemorrhage|Reversible cerebral vasoconstriction syndrome|Pituitary apoplexy|Cerebral venous thrombosis|Meningitis|Migraine',
+dx:{
+'Aneurysmal subarachnoid hemorrhage':{d:'Non-contrast brain CT; lumbar puncture if CT negative and suspicion remains|CTA or DSA to identify aneurysm|Grade by Hunt-Hess / WFNS',t:'Secure aneurysm as early as feasible (endovascular coiling or microsurgical clipping, by multidisciplinary decision)|Oral nimodipine|Blood pressure control before aneurysm securing|External ventricular drain for acute symptomatic hydrocephalus|Neuro-ICU care; monitor for delayed cerebral ischemia',e:'Explain risk of rebleeding, vasospasm and prognosis|Smoking cessation and blood pressure control'}},
+ref:[['2023 AHA/ASA Guideline for the Management of Patients With Aneurysmal SAH (Hoh BL, et al. Stroke 2023)','https://pubmed.ncbi.nlm.nih.gov/37212182/']]},
+
+{id:'lbp',sp:'神經外科',n:'Low back pain radiating to leg',kw:'back|sciatica|lumbar|hnp|下背|腰|坐骨',
+ch:[['Side','right leg|left leg|both legs','radiating to the {}'],['Aggravated by','sitting|bending forward|walking|coughing/sneezing','aggravated by {}']],
+sy:'leg numbness|leg weakness|urinary retention|urinary or fecal incontinence|saddle anesthesia|fever|body weight loss|night pain|neurogenic claudication',
+hx:'recent trauma|known malignancy|osteoporosis|intravenous drug use|long-term corticosteroid use',
+pe:'positive straight leg raise test|positive crossed straight leg raise test|dermatomal sensory deficit|motor weakness (ankle dorsiflexion / EHL)|diminished deep tendon reflexes|decreased anal sphincter tone|spinal tenderness',
+lab:'CBC and CRP within normal limits',
+img:'MRI L-spine: L4-5 disc herniation compressing L5 root|MRI L-spine: central canal stenosis at __|Lumbar X-ray: spondylolisthesis / compression fracture',
+ddx:'Lumbar disc herniation with radiculopathy|Lumbar spinal stenosis|Cauda equina syndrome|Spinal epidural abscess|Vertebral compression fracture|Spinal metastasis|Spondylolisthesis',
+dx:{
+'Lumbar disc herniation with radiculopathy':{d:'Screen red flags|MRI L-spine if red flags, progressive deficit, or persistent symptoms after conservative treatment',t:'Conservative treatment first: analgesics/NSAIDs, physical therapy, activity modification|Transforaminal epidural steroid injection for short-term relief|Discectomy / microdiscectomy for persistent symptoms or progressive deficit',e:'Remain active as tolerated; core strengthening|Return immediately if urinary retention, incontinence or saddle anesthesia'},
+'Cauda equina syndrome':{d:'Emergency MRI L-spine; post-void residual urine',t:'Urgent surgical decompression',e:'Explain risk of permanent bladder, bowel and sexual dysfunction'}},
+ref:[['NASS guideline: diagnosis and treatment of lumbar disc herniation with radiculopathy (Kreiner DS, et al. Spine J 2014;14:180-91)','https://pubmed.ncbi.nlm.nih.gov/24239490/']]},
+
+{id:'ad',sp:'心臟血管外科',n:'Tearing chest pain radiating to back',kw:'tearing|dissection|aort|chest pain|胸痛|主動脈',
+ch:[['Onset','sudden|gradual','{} in onset'],['Character','tearing|ripping|sharp|pressure-like','{} in character'],['Radiation','to the back|to the abdomen|to the neck/jaw','radiating {}']],
+sy:'syncope|dyspnea|diaphoresis|limb numbness or weakness|abdominal pain|oliguria|hoarseness',
+hx:'hypertension|Marfan syndrome or connective tissue disease|bicuspid aortic valve|known aortic aneurysm|previous aortic surgery|cocaine use',
+pe:'pulse deficit|inter-arm systolic BP difference >20 mmHg|new diastolic murmur|focal neurologic deficit|muffled heart sounds with jugular venous distension',
+lab:'D-dimer elevated|troponin within normal limits|creatinine elevated|serum lactate elevated|ECG: no ST elevation',
+img:'CTA aorta: intimal flap from ascending aorta (Stanford type A)|CTA aorta: dissection distal to left subclavian artery (Stanford type B)|Bedside echo: pericardial effusion and aortic regurgitation|CXR: widened mediastinum',
+ddx:'Acute aortic dissection|Acute coronary syndrome|Pulmonary embolism|Tension pneumothorax|Ruptured aortic aneurysm|Esophageal rupture|Acute pericarditis',
+dx:{
+'Acute aortic dissection':{d:'CTA aorta (chest to pelvis); TEE if unstable|ECG, troponin, D-dimer, renal function, lactate; type and cross-match|Classify Stanford A/B and malperfusion',t:'IV beta-blocker first, target HR <60 bpm and SBP <120 mmHg; add vasodilator if needed|Pain control|Stanford type A: emergency open surgical repair|Uncomplicated type B: medical therapy; complicated type B (malperfusion, rupture, refractory pain): TEVAR',e:'Lifelong blood pressure control|Imaging surveillance of the aorta|Screen first-degree relatives if heritable aortopathy suspected'}},
+ref:[['2022 ACC/AHA Guideline for the Diagnosis and Management of Aortic Disease (Isselbacher EM, et al. Circulation 2022;146:e334-e482)','https://www.acc.org/Latest-in-Cardiology/ten-points-to-remember/2022/11/01/12/17/2022-guideline-on-aortic-disease-1-gl-ad']]},
+
+{id:'as',sp:'心臟血管外科',n:'Exertional dyspnea and chest tightness',kw:'exertion|dyspnea|chest tight|murmur|stenosis|valve|cabg|喘|心臟',
+ch:[['Course','progressive over months|recent worsening','{}'],['NYHA','class II|class III|class IV','NYHA functional {}']],
+sy:'angina on exertion|syncope on exertion|orthopnea|paroxysmal nocturnal dyspnea|leg edema|palpitation|decreased exercise tolerance',
+hx:'known heart murmur|coronary artery disease|previous PCI|previous cardiac surgery|chronic kidney disease',
+pe:'harsh crescendo-decrescendo systolic murmur radiating to carotids|delayed and weak carotid upstroke|soft single S2|bibasilar crackles|pitting leg edema',
+lab:'NT-proBNP elevated|renal function within normal limits',
+img:'TTE: AVA <1.0 cm2, peak velocity >=4 m/s, mean gradient >=40 mmHg, LVEF __%|Coronary angiography: significant multivessel disease|CT aorta (TAVI protocol): annulus and access vessels assessed',
+ddx:'Severe aortic stenosis|Coronary artery disease|Heart failure|Hypertrophic obstructive cardiomyopathy|Mitral regurgitation',
+dx:{
+'Severe aortic stenosis':{d:'TTE to grade severity and LV function|Coronary angiography or CT coronary assessment before intervention|CT for TAVI planning; frailty and STS risk assessment|Heart Team evaluation',t:'Symptomatic severe AS: aortic valve replacement|Age <65 or life expectancy >20 years: SAVR generally favored|Age >80: TAVI generally favored|Age 65-80: SAVR or TAVI by shared decision-making|Concomitant CABG when significant CAD present and SAVR chosen',e:'Avoid strenuous exertion before intervention|Report syncope or worsening dyspnea promptly|Dental hygiene and endocarditis prevention after valve replacement'},
+'Coronary artery disease':{d:'Coronary angiography; SYNTAX score|Heart Team discussion',t:'Guideline-directed medical therapy|Revascularization: PCI or CABG per anatomy, diabetes, LV function',e:'Risk factor control: smoking cessation, lipid, glucose, blood pressure|Cardiac rehabilitation'}},
+ref:[['2020 ACC/AHA Guideline for the Management of Valvular Heart Disease (Otto CM, et al. Circulation 2021;143:e72-e227)','https://pubmed.ncbi.nlm.nih.gov/33332149/']]},
+
+{id:'ptx',sp:'胸腔外科',n:'Sudden chest pain with dyspnea',kw:'pneumothorax|dyspnea|chest pain|氣胸|喘|pleur',
+ch:[['Onset','sudden|gradual','{} in onset'],['Character','pleuritic|sharp|dull','{} in character'],['Side','right|left','{} side']],
+sy:'dyspnea|cough|hemoptysis|fever|palpitation|shoulder pain',
+hx:'smoking|COPD or emphysema|previous pneumothorax|tall thin body habitus|pain related to menstruation',
+pe:'decreased breath sounds on affected side|hyperresonance on percussion|tracheal deviation|subcutaneous emphysema|tachypnea|hypotension',
+lab:'ABG: hypoxemia|D-dimer within normal limits',
+img:'CXR: pneumothorax with visible pleural line, interpleural distance __ cm at hilum|CXR: tension pneumothorax with mediastinal shift|Chest CT: apical blebs/bullae',
+ddx:'Primary spontaneous pneumothorax|Secondary spontaneous pneumothorax|Tension pneumothorax|Pulmonary embolism|Acute coronary syndrome|Pneumonia with pleuritis',
+dx:{
+'Primary spontaneous pneumothorax':{d:'CXR; chest CT if anatomy unclear or planning surgery|Assess symptoms and patient priorities',t:'Minimal symptoms: conservative management with observation regardless of size|Symptomatic: needle aspiration, ambulatory device, or chest tube|Persistent air leak or recurrence: VATS bullectomy with pleurodesis',e:'Smoking cessation|Avoid air travel until radiological resolution|Avoid diving unless definitive surgical treatment|Return immediately if dyspnea worsens'},
+'Tension pneumothorax':{d:'Clinical diagnosis; do not delay for imaging',t:'Emergency needle or finger decompression followed by chest tube',e:'Explain need for definitive management'}},
+ref:[['BTS Guideline for Pleural Disease (Roberts ME, et al. Thorax 2023;78(Suppl 3):s1-s42)','https://brit-thoracic.org.uk/quality-improvement/guidelines/pleural-disease']]},
+
+{id:'nod',sp:'胸腔外科',n:'Lung nodule found on CT',kw:'nodule|lung|mass|ggo|肺|結節|cancer',
+ch:[['Detected by','health check-up LDCT|incidental on other CT|follow-up of known nodule','detected on {}']],
+sy:'cough|hemoptysis|body weight loss|dyspnea|chest pain|hoarseness|fever|night sweats',
+hx:'smoking|family history of lung cancer|previous malignancy|tuberculosis history|occupational exposure',
+pe:'clubbing|supraclavicular lymphadenopathy|decreased breath sounds',
+lab:'CEA within normal limits|PFT: FEV1 __%, DLCO __%',
+img:'Chest CT: solid nodule __ mm at __ lobe|Chest CT: part-solid GGN __ mm with solid component __ mm|PET/CT: FDG avid nodule without nodal or distant uptake|CT-guided biopsy: adenocarcinoma',
+ddx:'Primary lung cancer|Pulmonary metastasis|Granuloma (tuberculosis)|Pulmonary hamartoma|Organizing pneumonia|Fungal infection',
+dx:{
+'Primary lung cancer':{d:'Follow-up by Fleischner 2017 (size, solid vs subsolid, risk)|Solid nodule >8 mm: consider CT at 3 months, PET/CT, or tissue sampling|Staging: PET/CT, brain MRI as indicated, EBUS for mediastinal nodes|Pulmonary function test for surgical fitness',t:'Early stage: VATS anatomic resection (lobectomy; segmentectomy for selected small peripheral tumors) with lymph node dissection|Multidisciplinary discussion for adjuvant or neoadjuvant therapy|SBRT if medically inoperable',e:'Smoking cessation|Explain surgery, chest tube care and pulmonary rehabilitation'},
+'Granuloma (tuberculosis)':{d:'Sputum AFB smear/culture, TB PCR|Compare with prior images',t:'Anti-TB treatment if active disease; infectious disease consultation',e:'Contact tracing and infection control'}},
+ref:[['Fleischner Society 2017 guidelines for incidental pulmonary nodules (MacMahon H, et al. Radiology 2017;284:228-243)','https://pubmed.ncbi.nlm.nih.gov/28240562/']]},
+
+{id:'burn',sp:'整形外科',n:'Burn injury',kw:'burn|scald|燒|燙',
+ch:[['Mechanism','hot liquid scald|flame|contact|chemical|electrical','caused by {}'],['Setting','in a closed space|outdoors','{}']],
+sy:'hoarseness|dyspnea|carbonaceous sputum|loss of consciousness|severe pain',
+hx:'tetanus immunization unknown or >5 years|enclosed-space fire exposure|associated trauma',
+pe:'singed nasal hair|facial burns|blisters with moist red base|waxy white or leathery eschar|circumferential burn|decreased distal pulse / compartment tension|soot in oropharynx',
+lab:'COHb elevated|ABG: metabolic acidosis|CK and myoglobin elevated|Hct elevated',
+img:'CXR: no acute lesion|ECG: sinus rhythm (electrical burn)',
+ddx:'Superficial partial-thickness burn|Deep partial-thickness burn|Full-thickness burn|Inhalation injury|Electrical injury|Chemical burn',
+dx:{
+'Deep partial-thickness burn':{d:'Estimate %TBSA (rule of nines / Lund-Browder) and depth|Assess airway for inhalation injury; COHb|Burn center referral criteria',t:'Adults >=20% TBSA: start crystalloid at about 2 mL/kg/%TBSA/24 h and titrate to urine output 0.5 mL/kg/h; consider albumin for larger burns or escalating fluid needs|Early intubation if airway compromise suspected|Escharotomy for circumferential full-thickness burn with compromise|Wound care with appropriate dressing; early excision and grafting for deep burns|Tetanus prophylaxis; analgesia',e:'Wound care and dressing change instructions|Scar management (pressure garment, silicone) and rehabilitation|Signs of wound infection'}},
+ref:[['ABA Clinical Practice Guidelines on Burn Shock Resuscitation (summary: Am Fam Physician 2025)','https://www.aafp.org/afp/2025/0800/practice-guidelines-resuscitation-patients-burns'],['CDC: Clinical guidance for wound management to prevent tetanus','https://www.cdc.gov/tetanus/hcp/clinical-guidance/']]},
+
+{id:'lac',sp:'整形外科',n:'Laceration wound',kw:'lacerat|cut|wound|撕裂|傷口|切',
+ch:[['Mechanism','sharp object|blunt trauma|glass|animal bite','by {}'],['Site','face|scalp|hand/finger|extremity|trunk','over the {}']],
+sy:'active bleeding|numbness distal to wound|weakness of finger or joint movement|wound contamination',
+hx:'tetanus immunization unknown or >5 years|anticoagulant use|diabetes mellitus',
+pe:'laceration __ cm in length|clean wound edges|contaminated wound|exposed tendon|distal sensory deficit|impaired active flexion/extension|normal capillary refill',
+lab:'none needed',
+img:'X-ray: no fracture or radiopaque foreign body',
+ddx:'Simple laceration|Laceration with tendon injury|Laceration with digital nerve injury|Retained foreign body|Animal bite wound|Open fracture',
+dx:{
+'Simple laceration':{d:'Explore wound under adequate lighting and anesthesia|X-ray if glass or suspected fracture',t:'Copious irrigation and debridement|Primary layered closure|Tetanus prophylaxis per immunization history and wound type|Antibiotics only for bites, heavily contaminated wounds, or high-risk patients',e:'Keep wound clean and dry; dressing changes|Suture removal: face about 5 days, scalp 7-10 days, trunk/extremities 10-14 days|Return if redness, swelling, pus or fever'},
+'Laceration with tendon injury':{d:'Document tendon function and neurovascular status',t:'Tendon repair in operating room (primary repair)|Splint immobilization; hand therapy',e:'Early protected motion protocol; follow-up for rehabilitation'}},
+ref:[['CDC: Clinical guidance for wound management to prevent tetanus','https://www.cdc.gov/tetanus/hcp/clinical-guidance/']]},
+
+{id:'pu',sp:'整形外科',n:'Sacral pressure wound',kw:'pressure|bedsore|ulcer|褥瘡|壓瘡',
+ch:[['Site','sacrum|ischium|trochanter|heel','over the {}'],['Course','progressively enlarging|recently foul-smelling','{}']],
+sy:'fever|purulent discharge|foul odor|pain',
+hx:'bedridden status|spinal cord injury|malnutrition|diabetes mellitus|incontinence',
+pe:'full-thickness skin loss|exposed bone or tendon|slough or eschar covering wound base|undermining or tunneling|surrounding cellulitis|purulent discharge',
+lab:'WBC elevated|CRP/ESR elevated|albumin decreased|HbA1c elevated',
+img:'MRI pelvis: osteomyelitis of sacrum|X-ray: bony erosion',
+ddx:'Stage 3 pressure injury|Stage 4 pressure injury|Unstageable pressure injury|Osteomyelitis|Necrotizing soft tissue infection|Marjolin ulcer',
+dx:{
+'Stage 4 pressure injury':{d:'Stage by NPIAP classification; measure size, depth, tunneling|Nutritional assessment (albumin, prealbumin)|MRI or bone biopsy if osteomyelitis suspected',t:'Pressure redistribution: support surface and regular repositioning|Debridement of necrotic tissue|Moist wound care; negative pressure wound therapy in selected wounds|Treat infection; antibiotics for cellulitis or osteomyelitis|Flap reconstruction after optimization of nutrition, continence and offloading',e:'Caregiver education: repositioning, skin care, moisture control|Nutrition support'}},
+ref:[['EPUAP/NPIAP/PPPIA. Prevention and Treatment of Pressure Ulcers/Injuries: Clinical Practice Guideline, 2019','https://cdn.ymaws.com/npiap.com/resource/resmgr/npiap_2019_-_guidelines_laun.pdf']]},
+
+{id:'oth',sp:'其他',n:'Other (free text)',kw:'',
+ch:[['Onset','sudden|gradual','{} in onset']],
+sy:'fever|chills|nausea|vomiting|body weight loss',hx:'',pe:'',lab:'',img:'',ddx:'',dx:{},ref:[]}
+];
+</script><script>
+// ===== 資料庫：6 次專科 × 18 病症模組 =====
+// 陣列格式：[中文標籤, English text]；症狀為 [中文, positive phrase, negative phrase]
+const SPECS = [
+  { zh: '消化系外科', en: 'GI / Colorectal / HPB' },
+  { zh: '神經外科', en: 'Neurosurgery (Brain & Spine)' },
+  { zh: '胸腔外科', en: 'Thoracic Surgery' },
+  { zh: '心臟血管外科', en: 'Cardiovascular Surgery' },
+  { zh: '乳房外科', en: 'Breast Surgery' },
+  { zh: '整形外科', en: 'Plastic & Reconstructive Surgery' }
+];
+
+const PURPOSES = [
+  ['手術治療', 'surgical intervention'],
+  ['排程化療', 'scheduled chemotherapy'],
+  ['加護/內科積極治療', 'intensive medical management'],
+  ['傷口清創與重建', 'wound debridement and reconstruction'],
+  ['人工血管＋前導性化療', 'Port-A catheter implantation and neoadjuvant chemotherapy'],
+  ['人工血管＋前導性 CCRT', 'Port-A catheter implantation and neoadjuvant concurrent chemoradiotherapy (CCRT)']
+];
+const WARDS = [['一般病房', 'general ward'], ['外科加護病房 SICU', 'SICU']];
+
+const PRIOR = [
+  ['直接至本院就醫', ''],
+  ['曾至診所服藥未改善', 'visited a local clinic and received oral medication, but the symptoms did not improve'],
+  ['外院初步處置後轉診', 'received initial management at an outside hospital and was subsequently transferred to our hospital for further management'],
+  ['外院影像或切片異常轉診', 'was referred to our hospital after imaging or biopsy at an outside hospital revealed abnormal findings']
+];
+const PRIOR_DIRECT = 'came directly to our hospital without prior medical evaluation';
+
+const FLUID_SYSTEMIC_ITEMS = [
+  { id: 'fs_fever', zh: '發燒 / 畏寒', pos: 'fever and chills', neg: 'fever or chills', isFluid: false },
+  { id: 'fs_thirst', zh: '口渴 Thirst', pos: 'increased thirst', neg: 'thirst', isFluid: true },
+  { id: 'fs_dizzy', zh: '頭暈 Dizziness', pos: 'dizziness and orthostatic lightheadedness', neg: 'dizziness', isFluid: true },
+  { id: 'fs_oliguria', zh: '尿量減少', pos: 'decreased urine output', neg: 'decreased urine output', isFluid: true },
+  { id: 'fs_darkurine', zh: '尿液濃縮變深', pos: 'concentrated dark-colored urine', neg: 'concentrated urine', isFluid: true },
+  { id: 'fs_malaise', zh: '食慾差 / 倦怠', pos: 'anorexia and generalized malaise', neg: 'anorexia or malaise', isFluid: false },
+  { id: 'fs_bwl', zh: '非預期體重減輕', pos: 'unintentional weight loss', neg: 'unintentional weight loss', isFluid: false }
+];
+
+const COMORB = [
+  ['高血壓', 'Hypertension'], ['第二型糖尿病', 'Type 2 diabetes mellitus'], ['高血脂', 'Hyperlipidemia'],
+  ['冠心病', 'Coronary artery disease'], ['心房顫動', 'Atrial fibrillation'], ['慢性腎病', 'Chronic kidney disease'],
+  ['末期腎病洗腎', 'End-stage renal disease on regular hemodialysis'], ['B/C 型肝炎', 'Chronic viral hepatitis'],
+  ['肝硬化', 'Liver cirrhosis'], ['COPD / 氣喘', 'COPD / asthma'], ['陳舊性中風', 'Old cerebrovascular accident']
+];
+const ANTITHROMB = [
+  ['Aspirin', 'aspirin'], ['Clopidogrel', 'clopidogrel'], ['Warfarin', 'warfarin'], ['DOAC', 'a direct oral anticoagulant (DOAC)']
+];
+const ER_COMMON = ['生命徵象穩定', 'stable vital signs'];
+const OPD_COMMON = ['術前抽血/CXR/ECG 可接受', 'acceptable pre-admission laboratory data, chest X-ray, and ECG'];
+const GENERIC_DX = [
+  ['監測生命徵象與症狀變化', 'close monitoring of vital signs and clinical symptoms'],
+  ['記錄輸入輸出量', 'strict intake and output records'],
+  ['追蹤 CBC、生化、電解質', 'follow-up CBC, biochemistry, and electrolytes as indicated']
+];
+const GENERIC_TX = [
+  ['疼痛控制', 'adequate pain control'],
+  ['輸液與電解質矯正', 'IV fluid support and electrolyte correction as needed'],
+  ['依風險評估 VTE 預防', 'VTE prophylaxis based on risk assessment'],
+  ['續用慢性病用藥', 'continue home medications for underlying diseases'],
+  ['依需要照會相關科別', 'consultation with related specialties as needed']
+];
+const GENERIC_ED = [
+  ['說明病情、治療計畫與可能併發症', 'explained the diagnosis, treatment plan, and possible complications to the patient and family'],
+  ['取得處置/麻醉同意書', 'obtained informed consent for the planned procedure or treatment'],
+  ['預防跌倒', 'fall prevention education'],
+  ['出院準備與返診計畫', 'discharge planning and follow-up arrangement']
+];
+
+const MODULES = [
+  // ---------- 1. GI ----------
+  { sp: 0, zh: '肝膽胰急症與腫瘤', sub: '膽囊炎・膽管炎・膽源性胰臟炎・肝腫瘤', ward: 0, purpose: 0,
+    dx: [['急性膽囊炎', 'Acute calculous cholecystitis'], ['急性膽管炎', 'Acute cholangitis due to choledocholithiasis'],
+      ['膽源性胰臟炎', 'Acute biliary pancreatitis'], ['肝腫瘤（疑 HCC）', 'Liver tumor, suspected hepatocellular carcinoma']],
+    cc: [['右上腹痛', 'right upper quadrant abdominal pain'], ['上腹痛延伸至背部', 'epigastric pain radiating to the back'],
+      ['皮膚鞏膜變黃', 'yellowish discoloration of the skin and sclera'], ['影像發現肝腫瘤', 'a liver tumor found on imaging']],
+    sym: [['右上腹痛', 'right upper quadrant pain', 'right upper quadrant pain'],
+      ['油膩飯後加劇', 'postprandial aggravation after fatty meals', 'postprandial aggravation'],
+      ['噁心嘔吐', 'nausea and vomiting', 'nausea or vomiting'], ['黃疸', 'jaundice', 'jaundice'],
+      ['茶色尿/灰白便', 'tea-colored urine and acholic stool', 'tea-colored urine or acholic stool'],
+      ['痛延伸至背部', 'pain radiating to the back', 'radiation of pain to the back'], ['皮膚癢', 'pruritus', 'pruritus']],
+    er: [['發燒、心跳快', 'fever and tachycardia'], ["Murphy's sign 陽性", "right upper quadrant tenderness with a positive Murphy's sign"],
+      ['WBC/CRP 上升', 'leukocytosis with elevated CRP'], ['膽紅素/ALP 上升', 'elevated total bilirubin and alkaline phosphatase'],
+      ['Lipase > 3 倍上限', 'serum lipase more than three times the upper limit of normal'],
+      ['超音波：膽結石、膽囊壁增厚', 'abdominal ultrasonography showing gallstones with gallbladder wall thickening and pericholecystic fluid'],
+      ['CT：總膽管擴張/結石', 'abdominal CT showing a dilated common bile duct with suspected choledocholithiasis']],
+    opd: [['超音波：肝臟腫瘤', 'abdominal ultrasonography showing a hepatic mass'],
+      ['動態 CT/MRI：典型 HCC 顯影', 'dynamic CT/MRI showing arterial-phase hyperenhancement with washout in the portal venous or delayed phase'],
+      ['AFP/PIVKA-II 上升', 'elevated AFP and PIVKA-II'], ['CA19-9 上升', 'elevated CA 19-9'],
+      ['肝功能 Child-Pugh A', 'preserved liver function (Child-Pugh class A)'],
+      ['反覆膽絞痛併膽結石', 'recurrent biliary colic with sonographic cholelithiasis']],
+    ddx: [['急性膽囊炎', 'Acute cholecystitis'], ['急性膽管炎', 'Acute cholangitis'], ['急性胰臟炎', 'Acute pancreatitis'],
+      ['消化性潰瘍', 'Peptic ulcer disease'], ['肝細胞癌', 'Hepatocellular carcinoma'], ['肝膿瘍', 'Liver abscess'],
+      ['右下葉肺炎', 'Right lower lobe pneumonia']],
+    plan: {
+      dx: [['追蹤 CBC/CRP/肝功能', 'serial CBC, CRP, and liver function tests'], ['抗生素前抽血液培養', 'blood cultures before antibiotics'],
+        ['MRCP 評估總膽管結石', 'MRCP to evaluate choledocholithiasis'], ['腫瘤標記', 'tumor markers (AFP, PIVKA-II, CEA, CA 19-9)'],
+        ['術前評估', 'pre-operative evaluation including chest X-ray, ECG, and coagulation profile']],
+      tx: [['禁食＋點滴', 'NPO with IV fluid resuscitation'], ['經驗性抗生素（依 TG18）', 'empiric IV antibiotics according to the Tokyo Guidelines 2018 (TG18)'],
+        ['照會 GI 行 ERCP', 'GI consultation for ERCP with stone extraction or biliary drainage'],
+        ['腹腔鏡膽囊切除', 'laparoscopic cholecystectomy'], ['不適手術者 PTGBD', 'PTGBD if surgically unfit'],
+        ['肝切除或局部治療（MDT 討論）', 'hepatectomy or locoregional therapy after multidisciplinary discussion']],
+      ed: [['低脂飲食衛教', 'low-fat diet education'], ['發燒/黃疸/腹痛加劇需告知', 'instructed to report fever, jaundice, or worsening abdominal pain']]
+    } },
+  { sp: 0, zh: '大腸直腸良惡性疾患', sub: '大腸直腸癌・憩室炎・下消化道出血・痔瘡/廔管', ward: 0, purpose: 0,
+    dx: [['乙狀結腸腺癌', 'Sigmoid colon adenocarcinoma'], ['直腸腺癌', 'Rectal adenocarcinoma'],
+      ['急性大腸憩室炎', 'Acute colonic diverticulitis'], ['急性下消化道出血', 'Acute lower gastrointestinal bleeding'],
+      ['內痔脫垂 III 度', 'Prolapsed internal hemorrhoids, grade III'], ['肛門廔管', 'Fistula-in-ano']],
+    cc: [['血便', 'bloody stool passage'], ['排便習慣改變', 'change in bowel habits'], ['左下腹痛', 'left lower quadrant abdominal pain'],
+      ['肛門腫痛', 'perianal pain and swelling'], ['大腸癌入院化療', 'for scheduled chemotherapy of colorectal cancer']],
+    sym: [['血便', 'hematochezia', 'hematochezia'], ['黑便', 'melena', 'melena'], ['排便習慣改變', 'change in bowel habits', 'change in bowel habits'],
+      ['裡急後重', 'tenesmus', 'tenesmus'], ['糞便變細', 'narrowing of stool caliber', 'narrowing of stool caliber'],
+      ['左下腹痛', 'left lower quadrant abdominal pain', 'left lower quadrant pain'], ['肛門疼痛腫脹', 'perianal pain and swelling', 'perianal pain or swelling']],
+    er: [['低血壓、心跳快', 'hypotension and tachycardia'], ['左下腹壓痛/局部肌抵抗', 'left lower quadrant tenderness with localized guarding'],
+      ['肛門指診：鮮血', 'fresh blood on digital rectal examination'], ['血色素下降', 'a drop in hemoglobin level'],
+      ['WBC/CRP 上升', 'leukocytosis with elevated CRP'], ['CT：憩室炎', 'abdominal CT showing colonic diverticulitis with pericolic fat stranding'],
+      ['CTA：顯影劑外滲', 'CT angiography showing active contrast extravasation']],
+    opd: [['大腸鏡：環狀腫瘤', 'colonoscopy showing a circumferential mass'], ['切片：腺癌', 'biopsy pathology confirming adenocarcinoma'],
+      ['CEA 上升', 'elevated CEA'], ['分期 CT 無遠端轉移', 'staging CT of the chest, abdomen, and pelvis without distant metastasis'],
+      ['骨盆 MRI 局部分期', 'pelvic MRI for local staging of rectal cancer'], ['骨髓/肝腎功能可化療', 'adequate bone marrow, hepatic, and renal function for chemotherapy'],
+      ['肛門鏡：內痔脫垂', 'anoscopy showing prolapsed internal hemorrhoids']],
+    ddx: [['大腸直腸癌', 'Colorectal cancer'], ['急性憩室炎', 'Acute diverticulitis'], ['缺血性腸炎', 'Ischemic colitis'],
+      ['發炎性腸道疾病', 'Inflammatory bowel disease'], ['血管發育不良', 'Colonic angiodysplasia'], ['痔瘡出血', 'Hemorrhoidal bleeding'],
+      ['感染性腸炎', 'Infectious colitis']],
+    plan: {
+      dx: [['大腸鏡＋切片', 'colonoscopy with biopsy'], ['持續出血時 CTA', 'CT angiography if active bleeding persists'],
+        ['CEA 腫瘤標記', 'serum CEA'], ['分期 CT／骨盆 MRI', 'staging CT and pelvic MRI'], ['追蹤血色素', 'serial hemoglobin monitoring']],
+      tx: [['術前腸道準備', 'pre-operative bowel preparation'], ['腹腔鏡前位/低前位切除', 'laparoscopic anterior or low anterior resection'],
+        ['憩室炎 IV 抗生素', 'IV antibiotics for diverticulitis'], ['依需要輸血', 'blood transfusion as indicated'],
+        ['依療程化療（如 FOLFOX）', 'scheduled chemotherapy (e.g., FOLFOX) per oncologic protocol'],
+        ['痔瘡切除/廔管切開', 'hemorrhoidectomy or fistulotomy']],
+      ed: [['造口照護衛教', 'stoma care education if stoma creation is anticipated'], ['高纖飲食與溫水坐浴', 'high-fiber diet and sitz bath education']]
+    } },
+  { sp: 0, zh: '胃腸道急症與疝氣', sub: '闌尾炎・消化道穿孔・腸阻塞・疝氣', ward: 0, purpose: 0,
+    dx: [['急性闌尾炎', 'Acute appendicitis'], ['消化性潰瘍穿孔', 'Perforated peptic ulcer'],
+      ['沾黏性小腸阻塞', 'Adhesive small bowel obstruction'], ['腹股溝疝氣嵌頓', 'Incarcerated inguinal hernia'],
+      ['腹壁切口疝氣', 'Incisional ventral hernia']],
+    cc: [['右下腹痛', 'right lower quadrant abdominal pain'], ['突發全腹痛', 'sudden onset of diffuse abdominal pain'],
+      ['腹脹併嘔吐', 'abdominal distension with vomiting'], ['腹股溝腫塊疼痛推不回', 'a painful irreducible groin bulge']],
+    sym: [['臍周痛轉移至右下腹', 'periumbilical pain migrating to the right lower quadrant', 'migratory abdominal pain'],
+      ['突發劇烈腹痛', 'sudden severe abdominal pain', 'sudden severe abdominal pain'], ['噁心嘔吐', 'nausea and vomiting', 'nausea or vomiting'],
+      ['腹脹', 'abdominal distension', 'abdominal distension'], ['無排氣排便', 'cessation of flatus and bowel movements', 'obstipation'],
+      ['腹股溝鼓起', 'a groin bulge', 'groin bulge']],
+    er: [['發燒、心跳快', 'fever and tachycardia'], ['McBurney 壓痛/反彈痛', "McBurney's point tenderness with rebound tenderness"],
+      ['板狀腹/腹膜炎徵象', 'board-like rigidity with generalized peritoneal signs'], ['腹股溝腫塊推不回', 'an irreducible tender groin mass'],
+      ['CXR：橫膈下游離氣體', 'chest X-ray showing free subphrenic air'], ['KUB：小腸擴張氣液面', 'abdominal X-ray showing dilated small bowel loops with air-fluid levels'],
+      ['CT：闌尾腫大周邊發炎', 'abdominal CT showing a dilated appendix with periappendiceal fat stranding']],
+    opd: [['可推回腹股溝腫塊、咳嗽衝擊陽性', 'a reducible inguinal bulge with a positive cough impulse'],
+      ['超音波確認疝氣', 'ultrasonography confirming an inguinal hernia'], ['CT：腹壁筋膜缺損', 'CT showing an abdominal wall fascial defect'],
+      ['反覆部分腸阻塞病史', 'recurrent episodes of partial bowel obstruction']],
+    ddx: [['急性闌尾炎', 'Acute appendicitis'], ['消化性潰瘍穿孔', 'Perforated peptic ulcer'], ['小腸阻塞', 'Small bowel obstruction'],
+      ['疝氣嵌頓/絞窄', 'Incarcerated or strangulated hernia'], ['急性腸繫膜缺血', 'Acute mesenteric ischemia'],
+      ['急性胰臟炎', 'Acute pancreatitis'], ['右側輸尿管結石', 'Right ureteral stone'], ['骨盆腔發炎（女性）', 'Pelvic inflammatory disease']],
+    plan: {
+      dx: [['連續腹部理學檢查', 'serial abdominal examinations'], ['CBC/DC、CRP、乳酸、Lipase', 'CBC with differential, CRP, lactate, and lipase'],
+        ['腹部顯影 CT', 'contrast-enhanced abdominal CT'], ['尿液分析', 'urinalysis']],
+      tx: [['禁食＋點滴', 'NPO with IV fluid resuscitation'], ['鼻胃管減壓', 'nasogastric tube decompression'],
+        ['經驗性 IV 抗生素', 'empiric IV antibiotics'], ['腹腔鏡闌尾切除', 'laparoscopic appendectomy'],
+        ['緊急剖腹/腹腔鏡修補穿孔', 'emergent laparoscopic or open repair of the perforation'], ['疝氣修補（含網膜）', 'laparoscopic or open hernia repair with mesh']],
+      ed: [['早期下床、誘發性肺計量器', 'early ambulation and incentive spirometry'], ['疝氣術後數週避免提重物', 'avoid heavy lifting for several weeks after hernia repair']]
+    } },
+  { sp: 0, zh: '消化道腫瘤—化療/CCRT/人工血管', sub: '直腸癌前導性 CCRT・大腸癌輔助化療・胃/胰臟癌前導化療・Port-A', ward: 0, purpose: 5,
+    dx: [['直腸癌第三期，入院放人工血管＋前導性 CCRT', 'Rectal adenocarcinoma, clinical stage III'],
+      ['大腸癌術後，入院輔助性化療', 'Colon adenocarcinoma, status post curative resection'],
+      ['局部晚期胃癌，入院圍手術期化療', 'Locally advanced gastric adenocarcinoma'],
+      ['可切除邊緣性胰臟癌，入院前導性化療', 'Borderline resectable pancreatic adenocarcinoma'],
+      ['轉移性大腸直腸癌，入院化療＋標靶', 'Metastatic colorectal cancer']],
+    cc: [['直腸癌入院放 Port-A＋前導性 CCRT', 'for Port-A catheter implantation and neoadjuvant chemoradiotherapy of rectal cancer'],
+      ['大腸癌術後輔助性化療', 'for adjuvant chemotherapy of colon cancer after surgery'],
+      ['排程化療', 'for scheduled chemotherapy'], ['血便、排便習慣改變（新診斷直腸癌）', 'bloody stool and change in bowel habits']],
+    sym: [['血便', 'hematochezia', 'hematochezia'], ['裡急後重', 'tenesmus', 'tenesmus'], ['糞便變細', 'narrowing of stool caliber', 'narrowing of stool caliber'],
+      ['腹脹/無排氣（阻塞）', 'abdominal distension with decreased flatus', 'obstructive symptoms'],
+      ['噁心嘔吐', 'nausea and vomiting', 'nausea or vomiting'], ['腹瀉', 'diarrhea', 'diarrhea'], ['手腳麻（神經病變）', 'peripheral neuropathy', 'peripheral neuropathy']],
+    er: [['發燒、嗜中性球低下', 'fever with absolute neutrophil count below 500/uL'], ['腹脹、腸阻塞徵象', 'abdominal distension with signs of bowel obstruction'],
+      ['血色素下降', 'a drop in hemoglobin level'], ['人工血管周圍紅腫', 'erythema around the Port-A site']],
+    opd: [['大腸鏡：直腸腫瘤', 'colonoscopy showing a rectal tumor'], ['切片：腺癌', 'biopsy pathology confirming adenocarcinoma'],
+      ['骨盆 MRI：cT3N1（局部晚期）', 'pelvic MRI showing locally advanced rectal cancer (cT3N1)'],
+      ['分期 CT 無遠端轉移', 'staging CT of the chest, abdomen, and pelvis without distant metastasis'], ['CEA 上升', 'elevated CEA'],
+      ['ANC/PLT/肝腎功能可化療', 'adequate bone marrow, hepatic, and renal function for chemotherapy'], ['B 肝篩檢', 'HBsAg and anti-HBc screening'],
+      ['腫瘤科/放射腫瘤科 MDT 決議', 'multidisciplinary team decision for neoadjuvant therapy']],
+    ddx: [['直腸腺癌', 'Rectal adenocarcinoma'], ['結腸腺癌', 'Colon adenocarcinoma'], ['肛門癌', 'Anal cancer'], ['化療引起骨髓抑制', 'Chemotherapy-induced myelosuppression'],
+      ['腫瘤引起腸阻塞', 'Malignant bowel obstruction'], ['人工血管感染/功能不良', 'Port-A catheter infection or malfunction'], ['B 型肝炎再活化', 'Hepatitis B reactivation']],
+    plan: {
+      dx: [['化療前 CBC/DC、肝腎功能', 'CBC with differential and liver and renal function before each cycle'], ['CEA 腫瘤標記', 'serum CEA'],
+        ['前導治療後再分期 MRI/CT', 'restaging pelvic MRI and CT after neoadjuvant therapy'], ['人工血管位置確認 CXR', 'post-procedure chest X-ray to confirm Port-A catheter position']],
+      tx: [['局麻植入人工血管', 'Port-A catheter implantation under local anesthesia'],
+        ['前導性 CCRT（Capecitabine 或 5-FU＋長程骨盆放療）', 'neoadjuvant CCRT with capecitabine or infusional 5-FU concurrent with long-course pelvic radiotherapy'],
+        ['FOLFOX / CAPOX 化療', 'FOLFOX or CAPOX chemotherapy per oncologic protocol'], ['胃癌圍手術期 FLOT', 'perioperative FLOT chemotherapy for gastric cancer'],
+        ['胰臟癌前導性 (m)FOLFIRINOX', 'neoadjuvant (modified) FOLFIRINOX for pancreatic cancer'], ['依 RAS/BRAF/MSI 加標靶', 'targeted therapy guided by RAS, BRAF, and MSI status'],
+        ['止吐預防', 'antiemetic prophylaxis'], ['阻塞時轉向性造口', 'diverting stoma if the tumor is obstructing'], ['HBsAg 陽性給抗病毒藥', 'antiviral prophylaxis for HBsAg-positive patients']],
+      ed: [['嗜中性球低下注意事項', 'neutropenic precautions and fever warning signs'], ['人工血管照護', 'Port-A care education'],
+        ['放療皮膚與腹瀉照護', 'radiation skin care and diarrhea management'], ['Capecitabine 手足症候群', 'hand-foot syndrome precautions for capecitabine']]
+    } },
+  // ---------- 2. Neurosurgery ----------
+  { sp: 1, zh: '腦部外傷與顱內出血', sub: 'TBI・急慢性 SDH・EDH・外傷性 SAH', ward: 1, purpose: 2,
+    dx: [['急性硬腦膜下出血', 'Acute subdural hematoma'], ['慢性硬腦膜下出血', 'Chronic subdural hematoma'],
+      ['硬腦膜外出血', 'Epidural hematoma'], ['外傷性蜘蛛網膜下腔出血', 'Traumatic subarachnoid hemorrhage'],
+      ['創傷性腦損傷併腦挫傷', 'Traumatic brain injury with cerebral contusion']],
+    cc: [['跌倒頭部外傷', 'head injury after a fall'], ['車禍頭部外傷', 'head injury after a traffic accident'],
+      ['漸進性頭痛與肢體無力', 'progressive headache and limb weakness'], ['意識改變', 'altered consciousness']],
+    sym: [['短暫意識喪失', 'transient loss of consciousness', 'loss of consciousness'], ['頭痛', 'headache', 'headache'],
+      ['噁心嘔吐', 'nausea and vomiting', 'nausea or vomiting'], ['肢體無力', 'limb weakness', 'limb weakness'],
+      ['抽搐', 'seizure', 'seizure'], ['失憶', 'amnesia', 'amnesia'], ['耳鼻流液', 'otorrhea or rhinorrhea', 'otorrhea or rhinorrhea']],
+    er: [['GCS 下降', 'a decreased Glasgow Coma Scale (GCS) score'], ['瞳孔不等大', 'anisocoria with a sluggish light reflex'],
+      ['Cushing 反應', 'Cushing response with hypertension and bradycardia'], ['頭皮撕裂/血腫', 'scalp laceration and hematoma'],
+      ['CT：新月形 SDH＋中線偏移', 'brain CT showing a crescent-shaped hyperdense subdural hematoma with midline shift'],
+      ['CT：雙凸形 EDH', 'brain CT showing a biconvex epidural hematoma'], ['凝血異常/血小板低', 'coagulopathy or thrombocytopenia']],
+    opd: [['CT：慢性 SDH 併占位效應', 'brain CT showing a chronic subdural hematoma with mass effect'],
+      ['步態不穩、認知退化', 'gait disturbance and cognitive decline'], ['已停用抗血栓藥物', 'antithrombotic agents discontinued before surgery']],
+    ddx: [['急性硬腦膜下出血', 'Acute subdural hematoma'], ['硬腦膜外出血', 'Epidural hematoma'], ['慢性硬腦膜下出血', 'Chronic subdural hematoma'],
+      ['外傷性 SAH', 'Traumatic subarachnoid hemorrhage'], ['腦挫傷', 'Cerebral contusion'], ['瀰漫性軸突損傷', 'Diffuse axonal injury'],
+      ['頸椎損傷', 'Cervical spine injury'], ['高血壓性腦出血', 'Hypertensive intracerebral hemorrhage']],
+    plan: {
+      dx: [['每小時 GCS/瞳孔', 'hourly neurological checks including GCS and pupils'],
+        ['追蹤腦部 CT（惡化時立即）', 'follow-up brain CT, or immediately upon neurological deterioration'],
+        ['凝血功能與血小板', 'coagulation profile and platelet count'], ['頸椎影像排除合併傷', 'cervical spine imaging to rule out associated injury']],
+      tx: [['緊急開顱清除血腫', 'emergent craniotomy for hematoma evacuation'], ['慢性 SDH 鑽孔引流', 'burr-hole drainage for chronic subdural hematoma'],
+        ['降腦壓：床頭 30 度、高張治療', 'ICP control with head elevation to 30 degrees and osmotherapy as indicated'],
+        ['逆轉抗凝/輸血小板', 'reversal of anticoagulation and platelet transfusion as indicated'],
+        ['早期外傷癲癇預防（7 天）', 'early post-traumatic seizure prophylaxis for 7 days as indicated']],
+      ed: [['向家屬說明神經惡化風險', 'explained the risk of neurological deterioration to the family'], ['防跌衛教', 'fall prevention education']]
+    } },
+  { sp: 1, zh: '腦部腫瘤與腦血管病變', sub: '腦膜瘤・膠質瘤・腦轉移・腦動脈瘤・水腦症', ward: 0, purpose: 0,
+    dx: [['腦膜瘤', 'Meningioma'], ['疑似高惡性度膠質瘤', 'Suspected high-grade glioma'], ['腦轉移', 'Brain metastasis'],
+      ['腦動脈瘤破裂併 SAH', 'Aneurysmal subarachnoid hemorrhage'], ['未破裂腦動脈瘤', 'Unruptured intracranial aneurysm'],
+      ['水腦症', 'Hydrocephalus']],
+    cc: [['漸進性頭痛', 'progressive headache'], ['新發生癲癇', 'new-onset seizure'], ['突發劇烈頭痛', 'sudden onset of severe thunderclap headache'],
+      ['步態不穩、尿失禁', 'progressive gait disturbance and urinary incontinence'], ['MRI 發現腦腫瘤', 'a brain tumor found on MRI']],
+    sym: [['頭痛', 'progressive headache', 'headache'], ['癲癇', 'seizure', 'seizure'], ['局部肢體無力', 'focal limb weakness', 'focal weakness'],
+      ['視力/視野異常', 'visual disturbance', 'visual disturbance'], ['個性/認知改變', 'personality or cognitive change', 'cognitive change'],
+      ['頸部僵硬', 'neck stiffness', 'neck stiffness'], ['步態不穩/尿失禁', 'gait instability and urinary incontinence', 'gait instability or urinary incontinence']],
+    er: [['GCS 下降', 'a decreased Glasgow Coma Scale (GCS) score'], ['局部神經學缺損', 'a focal neurological deficit'], ['頸部僵硬', 'neck stiffness'],
+      ['CT：瀰漫性 SAH', 'brain CT showing diffuse subarachnoid hemorrhage in the basal cisterns'],
+      ['CTA：顱內動脈瘤', 'CT angiography revealing an intracranial aneurysm'], ['CT：腫瘤併周邊水腫', 'brain CT showing a mass lesion with perifocal edema'],
+      ['CT：腦室擴大', 'brain CT showing ventriculomegaly with hydrocephalus']],
+    opd: [['MRI：硬腦膜基底、dural tail', 'brain MRI showing a dural-based enhancing mass with a dural tail sign'],
+      ['MRI：不規則環狀顯影', 'brain MRI showing an irregular ring-enhancing mass with perilesional edema'],
+      ['MRI：多發灰白質交界病灶', 'brain MRI showing multiple enhancing lesions at the gray-white matter junction'],
+      ['CTA/DSA：未破裂動脈瘤', 'CTA or DSA confirming an unruptured intracranial aneurysm'],
+      ['腦室擴大、tap test 陽性', 'ventriculomegaly (Evans index > 0.3) with a positive tap test'],
+      ['全身檢查找原發腫瘤', 'systemic workup for a primary malignancy']],
+    ddx: [['腦膜瘤', 'Meningioma'], ['高惡性度膠質瘤', 'High-grade glioma'], ['腦轉移', 'Brain metastasis'],
+      ['原發性中樞神經淋巴瘤', 'Primary CNS lymphoma'], ['腦膿瘍', 'Brain abscess'], ['動脈瘤性 SAH', 'Aneurysmal subarachnoid hemorrhage'],
+      ['常壓性水腦症', 'Normal pressure hydrocephalus']],
+    plan: {
+      dx: [['顯影腦部 MRI', 'contrast-enhanced brain MRI'], ['CTA 或 DSA', 'CT angiography or digital subtraction angiography'],
+        ['全身分期影像', 'whole-body staging CT for possible metastasis'], ['神經學檢查', 'serial neurological checks']],
+      tx: [['導航開顱腫瘤切除', 'navigation-guided craniotomy for tumor resection'], ['類固醇減輕腫瘤水腫', 'dexamethasone for peritumoral edema'],
+        ['抗癲癇藥物', 'antiseizure medication'], ['動脈瘤夾閉或血管內栓塞', 'aneurysm clipping or endovascular coiling'],
+        ['Nimodipine 預防血管痙攣', 'oral nimodipine for vasospasm prophylaxis'], ['EVD 或 VP shunt', 'external ventricular drain or VP shunt']],
+      ed: [['癲癇發作安全衛教', 'seizure precautions education'], ['說明術後神經功能風險', 'explained the risk of postoperative neurological deficits']]
+    } },
+  { sp: 1, zh: '脊椎病變與脊椎外傷', sub: 'HIVD・脊椎狹窄・滑脫・馬尾症候群・壓迫/爆裂性骨折', ward: 0, purpose: 0,
+    dx: [['腰椎椎間盤突出併神經根病變', 'Lumbar herniated intervertebral disc with radiculopathy'],
+      ['頸椎退化性脊髓病變', 'Cervical spondylotic myelopathy'], ['腰椎狹窄', 'Lumbar spinal stenosis'],
+      ['退化性脊椎滑脫', 'Degenerative spondylolisthesis'], ['馬尾症候群', 'Cauda equina syndrome'],
+      ['骨鬆性壓迫性骨折', 'Osteoporotic vertebral compression fracture'], ['爆裂性骨折', 'Vertebral burst fracture']],
+    cc: [['下背痛延伸至下肢', 'low back pain radiating to the lower limb'], ['頸痛併雙手麻', 'neck pain with numbness of both hands'],
+      ['行走時雙腿麻痛', 'bilateral leg numbness and pain on walking'], ['跌倒後背痛', 'back pain after a fall'],
+      ['解尿困難併鞍區麻木', 'urinary retention with saddle anesthesia']],
+    sym: [['下肢放射痛', 'radiating leg pain', 'radiating leg pain'], ['麻木', 'numbness', 'numbness'], ['肢體無力', 'limb weakness', 'limb weakness'],
+      ['神經性跛行', 'neurogenic claudication', 'neurogenic claudication'], ['大小便功能障礙', 'urinary or bowel dysfunction', 'urinary or bowel dysfunction'],
+      ['鞍區麻木', 'saddle anesthesia', 'saddle anesthesia'], ['手部精細動作變差', 'clumsiness of the hands', 'hand clumsiness']],
+    er: [['直膝抬腿陽性', 'a positive straight leg raise test'], ['下肢肌力下降', 'decreased muscle power of the lower limbs'],
+      ['肛周感覺下降、肛門張力差', 'decreased perianal sensation with poor anal sphincter tone'], ['脊椎局部壓痛', 'focal spinal tenderness'],
+      ['X 光：椎體壓迫性骨折', 'X-ray showing a vertebral compression fracture'], ['CT：爆裂性骨折後凸入椎管', 'CT showing a burst fracture with retropulsion into the spinal canal'],
+      ['MRI：嚴重椎管壓迫', 'MRI showing disc herniation with severe canal compromise']],
+    opd: [['MRI：椎間盤突出壓迫神經根', 'MRI showing a herniated disc with nerve root compression'], ['MRI：多節椎管狹窄', 'MRI showing multilevel spinal canal stenosis'],
+      ['動態 X 光：滑脫不穩', 'dynamic X-ray showing spondylolisthesis with instability'], ['保守治療 6 週無效', 'failure of conservative treatment for more than 6 weeks'],
+      ['NCV/EMG：神經根病變', 'NCV/EMG compatible with radiculopathy'], ['DEXA：骨質疏鬆', 'DEXA showing osteoporosis']],
+    ddx: [['椎間盤突出', 'Herniated intervertebral disc'], ['脊椎狹窄', 'Spinal stenosis'], ['脊椎滑脫', 'Spondylolisthesis'],
+      ['馬尾症候群', 'Cauda equina syndrome'], ['骨鬆性壓迫性骨折', 'Osteoporotic compression fracture'], ['脊椎轉移', 'Spinal metastasis'],
+      ['脊椎感染（椎間盤炎）', 'Spondylodiscitis'], ['周邊神經病變', 'Peripheral neuropathy']],
+    plan: {
+      dx: [['脊椎 MRI', 'spine MRI'], ['殘尿量', 'post-void residual urine volume'], ['骨密度', 'bone mineral density (DEXA)'], ['連續神經學檢查', 'serial neurological examinations']],
+      tx: [['馬尾症候群緊急減壓', 'emergent surgical decompression for cauda equina syndrome'], ['顯微椎間盤切除', 'microdiscectomy'],
+        ['椎板減壓±後位融合固定', 'decompressive laminectomy with or without posterior instrumented fusion'],
+        ['椎體成形/氣球擴張', 'vertebroplasty or kyphoplasty'], ['止痛與復健', 'analgesics and rehabilitation'], ['背架', 'thoracolumbosacral orthosis (TLSO)']],
+      ed: [['姿勢與背部保護衛教', 'back care and posture education'], ['骨質疏鬆治療衛教', 'osteoporosis treatment education']]
+    } },
+  // ---------- 3. Thoracic ----------
+  { sp: 2, zh: '肺部與縱膈腔良惡性腫瘤', sub: 'GGO・肺癌 VATS・縱膈腔腫瘤・食道腫瘤', ward: 0, purpose: 0,
+    dx: [['疑似肺腺癌之 GGO 結節', 'Ground-glass opacity nodule, suspicious for lung adenocarcinoma'], ['肺腺癌', 'Lung adenocarcinoma'],
+      ['前縱膈腔腫瘤（疑胸腺瘤）', 'Anterior mediastinal tumor, suspected thymoma'], ['食道鱗狀細胞癌', 'Esophageal squamous cell carcinoma']],
+    cc: [['胸部 CT 發現肺結節', 'a pulmonary nodule found on chest CT'], ['慢性咳嗽', 'chronic cough'], ['咳血', 'hemoptysis'],
+      ['漸進性吞嚥困難', 'progressive dysphagia']],
+    sym: [['咳嗽', 'cough', 'cough'], ['咳血', 'hemoptysis', 'hemoptysis'], ['活動性喘', 'dyspnea on exertion', 'dyspnea'],
+      ['胸痛', 'chest pain', 'chest pain'], ['吞嚥困難', 'dysphagia', 'dysphagia'], ['聲音沙啞', 'hoarseness', 'hoarseness'],
+      ['眼瞼下垂/肌無力', 'ptosis or fatigable muscle weakness', 'ptosis or muscle weakness']],
+    er: [['血氧下降', 'hypoxemia on room air'], ['患側呼吸音減弱', 'decreased breath sounds on the affected side'],
+      ['CXR：肺部腫塊', 'chest X-ray showing a lung mass'], ['CT：肺腫瘤併阻塞性肺炎', 'chest CT showing a lung tumor with post-obstructive pneumonia']],
+    opd: [['CT：部分實質 GGO', 'chest CT showing a part-solid ground-glass nodule'], ['CT 導引切片：腺癌', 'CT-guided biopsy confirming adenocarcinoma'],
+      ['PET-CT 無遠端轉移', 'PET-CT without evidence of distant metastasis'], ['腦部 MRI 無轉移', 'brain MRI without metastasis'],
+      ['肺功能足夠', 'adequate pulmonary reserve on pulmonary function test (FEV1 and DLCO)'], ['CT：前縱膈腔腫塊', 'chest CT showing an anterior mediastinal mass'],
+      ['胃鏡切片：食道癌', 'EGD with biopsy confirming esophageal cancer']],
+    ddx: [['原發性肺腺癌', 'Primary lung adenocarcinoma'], ['肺轉移', 'Pulmonary metastasis'], ['結核瘤/肉芽腫', 'Tuberculoma or granuloma'],
+      ['機化性肺炎', 'Organizing pneumonia'], ['胸腺瘤', 'Thymoma'], ['淋巴瘤', 'Lymphoma'], ['食道癌', 'Esophageal cancer']],
+    plan: {
+      dx: [['肺功能檢查', 'pulmonary function test'], ['PET-CT 與腦部 MRI 分期', 'PET-CT and brain MRI for staging'],
+        ['EBUS-TBNA 縱膈分期', 'EBUS-TBNA for mediastinal staging as indicated'], ['術前 CT 導引定位', 'pre-operative CT-guided localization of the nodule']],
+      tx: [['VATS 肺葉/肺節/楔狀切除＋淋巴廓清', 'VATS lobectomy, segmentectomy, or wedge resection with lymph node dissection'],
+        ['VATS 胸腺切除', 'VATS thymectomy'], ['前導性化放療後食道切除', 'esophagectomy after neoadjuvant chemoradiotherapy'],
+        ['術後胸管照護與疼痛控制', 'postoperative chest tube care and pain control']],
+      ed: [['戒菸與誘發性肺計量器', 'smoking cessation and incentive spirometry training'], ['術後深呼吸咳痰', 'deep breathing and effective coughing after surgery']]
+    } },
+  { sp: 2, zh: '氣胸、血胸與膿胸', sub: '自發性/外傷性氣胸・血胸・膿胸 VATS 清創剝皮', ward: 0, purpose: 0,
+    dx: [['原發性自發性氣胸', 'Primary spontaneous pneumothorax'], ['續發性自發性氣胸', 'Secondary spontaneous pneumothorax'],
+      ['外傷性血氣胸', 'Traumatic hemopneumothorax'], ['膿胸（纖維膿性期）', 'Thoracic empyema, fibrinopurulent stage'],
+      ['複雜性肺炎旁積液', 'Complicated parapneumonic effusion']],
+    cc: [['突發胸痛與喘', 'sudden onset of chest pain and dyspnea'], ['胸部外傷後胸痛', 'chest pain after blunt chest trauma'],
+      ['發燒、咳痰、胸痛', 'fever with productive cough and pleuritic chest pain']],
+    sym: [['肋膜性胸痛', 'pleuritic chest pain', 'pleuritic chest pain'], ['喘', 'dyspnea', 'dyspnea'], ['咳嗽有痰', 'productive cough', 'productive cough'],
+      ['咳血', 'hemoptysis', 'hemoptysis'], ['胸悶', 'chest tightness', 'chest tightness']],
+    er: [['患側呼吸音減弱', 'decreased breath sounds on the affected side'], ['低血氧', 'hypoxemia'],
+      ['氣管偏移併低血壓', 'tracheal deviation with hypotension suggestive of tension pneumothorax'],
+      ['CXR：氣胸肺塌陷', 'chest X-ray showing pneumothorax with lung collapse'], ['CXR/CT：肋膜積液', 'chest X-ray and CT showing pleural effusion'],
+      ['胸管引流血液 > 1500 mL', 'immediate bloody drainage of more than 1500 mL after chest tube insertion'],
+      ['積液 pH < 7.2、糖低、Gram 陽性', 'pleural fluid with pH < 7.2, low glucose, and positive Gram stain'],
+      ['CT：分隔積液、split pleura sign', 'chest CT showing loculated effusion with a split pleura sign']],
+    opd: [['同側氣胸復發', 'recurrent ipsilateral pneumothorax'], ['CT：肺尖 bleb/bulla', 'chest CT showing apical blebs or bullae'],
+      ['胸管持續漏氣', 'persistent air leak after chest tube drainage']],
+    ddx: [['氣胸', 'Pneumothorax'], ['血胸', 'Hemothorax'], ['膿胸', 'Thoracic empyema'], ['肺炎併肋膜積液', 'Pneumonia with parapneumonic effusion'],
+      ['惡性肋膜積液', 'Malignant pleural effusion'], ['肺栓塞', 'Pulmonary embolism'], ['急性冠心症', 'Acute coronary syndrome']],
+    plan: {
+      dx: [['追蹤 CXR', 'serial chest X-rays'], ['肋膜液分析與培養', 'pleural fluid analysis (cell count, pH, glucose, LDH, protein) and culture'], ['胸部 CT', 'chest CT']],
+      tx: [['放置胸管', 'chest tube thoracostomy'], ['VATS bleb 切除＋肋膜沾黏', 'VATS bullectomy with pleurodesis'], ['VATS 清創剝皮', 'VATS decortication'],
+        ['IV 抗生素', 'IV antibiotics'], ['胸腔內 tPA＋DNase', 'intrapleural tPA and DNase as indicated'], ['氧氣治療', 'supplemental oxygen']],
+      ed: [['痊癒前避免搭機/潛水', 'avoid air travel and diving until full recovery'], ['戒菸衛教', 'smoking cessation education']]
+    } },
+  { sp: 2, zh: '胸部外傷與肋骨骨折', sub: '多發肋骨骨折・連枷胸・胸骨骨折・SSRF', ward: 1, purpose: 2,
+    dx: [['多發性肋骨骨折', 'Multiple rib fractures'], ['連枷胸', 'Flail chest'], ['胸骨骨折', 'Sternal fracture'], ['肺挫傷', 'Pulmonary contusion']],
+    cc: [['車禍後胸壁痛', 'chest wall pain after a traffic accident'], ['跌倒後胸痛', 'chest pain after a fall'], ['胸部鈍挫傷後喘', 'dyspnea after blunt chest trauma']],
+    sym: [['呼吸時胸壁痛', 'chest wall pain aggravated by breathing', 'pleuritic chest wall pain'], ['喘', 'dyspnea', 'dyspnea'],
+      ['咳血', 'hemoptysis', 'hemoptysis'], ['腹痛', 'abdominal pain', 'abdominal pain'], ['意識喪失', 'loss of consciousness', 'loss of consciousness']],
+    er: [['胸壁壓痛、骨擦音', 'chest wall tenderness with crepitus'], ['反常胸壁運動', 'paradoxical chest wall movement'], ['低血氧', 'hypoxemia'],
+      ['CT：多發位移肋骨骨折', 'chest CT showing multiple displaced rib fractures'], ['合併血氣胸', 'associated hemopneumothorax'],
+      ['CT：肺挫傷', 'chest CT showing pulmonary contusion'], ['ECG/Troponin 異常', 'ECG changes and elevated troponin']],
+    opd: [['肋骨骨折不癒合、持續疼痛', 'persistent pain with rib fracture nonunion'], ['胸壁變形', 'chest wall deformity']],
+    ddx: [['多發肋骨骨折', 'Multiple rib fractures'], ['連枷胸', 'Flail chest'], ['肺挫傷', 'Pulmonary contusion'], ['血氣胸', 'Hemopneumothorax'],
+      ['鈍性心臟損傷', 'Blunt cardiac injury'], ['鈍性主動脈損傷', 'Blunt thoracic aortic injury'], ['脾/肝損傷', 'Splenic or hepatic injury']],
+    plan: {
+      dx: [['追蹤 CXR', 'serial chest X-rays'], ['動脈血液氣體', 'arterial blood gas analysis'], ['ECG 與 Troponin', 'ECG and troponin for blunt cardiac injury screening'],
+        ['疼痛分數與 IS 容積', 'monitoring of pain scores and incentive spirometry volume']],
+      tx: [['多模式止痛', 'multimodal analgesia'], ['區域阻斷止痛（硬膜外/ESP）', 'regional analgesia with epidural or erector spinae plane block'],
+        ['72 小時內 SSRF', 'surgical stabilization of rib fractures (SSRF) within 72 hours if indicated'], ['放置胸管', 'chest tube thoracostomy'],
+        ['肺部清痰照護', 'pulmonary hygiene']],
+      ed: [['誘發性肺計量器與咳嗽', 'incentive spirometry and coughing exercises'], ['說明肺炎風險', 'explained the risk of pneumonia and respiratory failure']]
+    } },
+  // ---------- 4. CVS ----------
+  { sp: 3, zh: '主動脈急症與動脈瘤', sub: 'Stanford A/B 主動脈剝離・胸腹主動脈瘤 TEVAR/EVAR', ward: 1, purpose: 0,
+    dx: [['急性 Stanford A 型主動脈剝離', 'Acute Stanford type A aortic dissection'], ['急性 Stanford B 型主動脈剝離', 'Acute Stanford type B aortic dissection'],
+      ['胸主動脈瘤', 'Thoracic aortic aneurysm'], ['腹主動脈瘤', 'Abdominal aortic aneurysm'], ['腹主動脈瘤破裂', 'Ruptured abdominal aortic aneurysm']],
+    cc: [['突發撕裂性胸痛延伸至背', 'sudden onset of tearing chest pain radiating to the back'], ['突發劇烈背痛', 'sudden onset of severe back pain'],
+      ['暈厥', 'syncope'], ['影像發現腹主動脈瘤', 'an abdominal aortic aneurysm found on imaging']],
+    sym: [['撕裂性胸痛', 'tearing chest pain', 'tearing chest pain'], ['背痛', 'back pain', 'back pain'], ['暈厥', 'syncope', 'syncope'],
+      ['肢體無力/麻', 'limb weakness or numbness', 'limb weakness or numbness'], ['腹痛', 'abdominal pain', 'abdominal pain'],
+      ['下肢冰冷', 'cold lower extremities', 'cold extremities']],
+    er: [['雙臂血壓差 > 20 mmHg', 'an inter-arm systolic blood pressure difference of more than 20 mmHg'], ['低血壓/休克', 'hypotension with signs of shock'],
+      ['新舒張期雜音', 'a new diastolic murmur suggestive of aortic regurgitation'], ['D-dimer 上升', 'elevated D-dimer'],
+      ['CTA：升主動脈內膜瓣', 'CT angiography showing an intimal flap involving the ascending aorta'],
+      ['CTA：僅降主動脈剝離', 'CT angiography showing a dissection confined to the descending aorta'],
+      ['心超：心包膜積液', 'echocardiography showing pericardial effusion']],
+    opd: [['CTA：AAA ≥ 5.5 cm', 'CT angiography showing an abdominal aortic aneurysm of at least 5.5 cm in diameter'],
+      ['動脈瘤快速增大', 'rapid aneurysm growth of more than 1 cm per year'], ['解剖適合 EVAR/TEVAR', 'aortic anatomy suitable for EVAR or TEVAR'],
+      ['術前心肺功能評估', 'completed pre-operative cardiopulmonary evaluation']],
+    ddx: [['A 型主動脈剝離', 'Stanford type A aortic dissection'], ['B 型主動脈剝離', 'Stanford type B aortic dissection'],
+      ['急性冠心症', 'Acute coronary syndrome'], ['肺栓塞', 'Pulmonary embolism'], ['腹主動脈瘤破裂', 'Ruptured abdominal aortic aneurysm'],
+      ['主動脈壁內血腫', 'Aortic intramural hematoma'], ['穿透性主動脈潰瘍', 'Penetrating aortic ulcer']],
+    plan: {
+      dx: [['全主動脈 CTA', 'CT angiography of the entire aorta'], ['心臟酵素與 ECG', 'cardiac enzymes and ECG'], ['腎功能與乳酸', 'renal function and lactate'],
+        ['術中 TEE', 'intraoperative transesophageal echocardiography']],
+      tx: [['降衝擊治療：SBP 100–120、HR < 60', 'anti-impulse therapy with IV beta-blocker targeting SBP 100-120 mmHg and heart rate below 60 bpm'],
+        ['緊急升主動脈置換', 'emergent ascending aortic replacement'], ['複雜性 B 型行 TEVAR', 'TEVAR for complicated type B dissection'],
+        ['EVAR 或開腹修補', 'EVAR or open aneurysm repair'], ['備血', 'blood product preparation']],
+      ed: [['說明高死亡率與手術風險', 'explained the high mortality and surgical risks to the family'], ['長期血壓控制', 'long-term blood pressure control']]
+    } },
+  { sp: 3, zh: '冠狀動脈與瓣膜疾病', sub: '三條冠狀動脈狹窄 CABG・重度主動脈瓣/二尖瓣疾病', ward: 0, purpose: 0,
+    dx: [['三條冠狀動脈疾病', 'Coronary artery disease, triple-vessel disease'], ['左主幹病變', 'Left main coronary artery disease'],
+      ['重度主動脈瓣狹窄', 'Severe aortic stenosis'], ['重度二尖瓣逆流', 'Severe mitral regurgitation']],
+    cc: [['活動時胸悶', 'exertional chest tightness'], ['活動時喘', 'dyspnea on exertion'],
+      ['心導管後轉介 CABG', 'for coronary artery bypass grafting after coronary angiography']],
+    sym: [['活動時胸悶', 'exertional chest tightness', 'chest tightness'], ['活動時喘', 'dyspnea on exertion', 'dyspnea on exertion'],
+      ['端坐呼吸', 'orthopnea', 'orthopnea'], ['陣發性夜間呼吸困難', 'paroxysmal nocturnal dyspnea', 'paroxysmal nocturnal dyspnea'],
+      ['下肢水腫', 'leg edema', 'leg edema'], ['活動時暈厥', 'exertional syncope', 'syncope'], ['心悸', 'palpitations', 'palpitations']],
+    er: [['ECG：ST 變化', 'ECG showing ST-segment changes'], ['Troponin 上升', 'elevated troponin'], ['雙下肺囉音', 'bibasilar crackles'],
+      ['收縮期噴射性雜音', 'a systolic ejection murmur'], ['CXR：肺水腫', 'chest X-ray showing pulmonary congestion'], ['心超：LVEF 下降', 'echocardiography showing reduced LVEF']],
+    opd: [['心導管：三條血管病變', 'coronary angiography showing triple-vessel disease'], ['SYNTAX score 高', 'a high SYNTAX score'],
+      ['心超：重度 AS', 'echocardiography showing severe aortic stenosis (AVA < 1.0 cm2, mean gradient of at least 40 mmHg)'],
+      ['心超：重度 MR', 'echocardiography showing severe mitral regurgitation'], ['頸動脈超音波', 'carotid duplex without significant stenosis'],
+      ['牙科評估完成', 'completed dental clearance']],
+    ddx: [['冠狀動脈疾病', 'Coronary artery disease'], ['主動脈瓣狹窄', 'Aortic stenosis'], ['二尖瓣逆流', 'Mitral regurgitation'],
+      ['心衰竭', 'Heart failure'], ['心肌病變', 'Cardiomyopathy'], ['肺栓塞', 'Pulmonary embolism']],
+    plan: {
+      dx: [['術前：頸動脈超音波、肺功能、牙科', 'pre-operative carotid duplex, pulmonary function test, and dental clearance'],
+        ['經食道心超', 'transesophageal echocardiography'], ['心臟團隊評估', 'heart team evaluation']],
+      tx: [['冠狀動脈繞道手術', 'coronary artery bypass grafting (CABG)'], ['主動脈瓣置換或 TAVI', 'aortic valve replacement or TAVI per heart team decision'],
+        ['二尖瓣修補或置換', 'mitral valve repair or replacement'], ['GDMT 與利尿劑', 'guideline-directed medical therapy and diuretics'],
+        ['依指引停用 P2Y12 抑制劑', 'hold P2Y12 inhibitors before surgery per guideline interval']],
+      ed: [['心臟復健', 'cardiac rehabilitation education'], ['戒菸與危險因子控制', 'smoking cessation and risk factor control']]
+    } },
+  { sp: 3, zh: '周邊血管與洗腎通路', sub: 'PAOD・急性肢體缺血・靜脈曲張・AVF/AVG 阻塞', ward: 0, purpose: 0,
+    dx: [['PAOD 併慢性威脅肢體缺血', 'Peripheral arterial occlusive disease with chronic limb-threatening ischemia'],
+      ['急性肢體缺血', 'Acute limb ischemia'], ['下肢靜脈曲張', 'Varicose veins of the lower extremities'],
+      ['動靜脈廔管功能不良/阻塞', 'Arteriovenous fistula dysfunction with thrombosis'], ['人工血管阻塞', 'Arteriovenous graft thrombosis']],
+    cc: [['足部休息痛', 'rest pain of the foot'], ['突發下肢冰冷疼痛', 'sudden onset of a painful cold leg'],
+      ['廔管摸不到震顫', 'loss of thrill over the dialysis access'], ['下肢靜脈曲張', 'tortuous varicose veins of the lower legs']],
+    sym: [['間歇性跛行', 'intermittent claudication', 'claudication'], ['休息痛', 'rest pain', 'rest pain'], ['傷口不癒合', 'a non-healing wound', 'non-healing wound'],
+      ['肢體冰冷蒼白', 'a cold and pale limb', 'limb coldness or pallor'], ['麻木無力', 'numbness or weakness', 'numbness or weakness'],
+      ['廔管無震顫', 'loss of thrill over the vascular access', 'loss of access thrill'], ['下肢腫脹', 'leg swelling', 'leg swelling']],
+    er: [['遠端脈搏消失', 'absent distal pulses'], ['肢體冰冷蒼白、感覺運動異常', 'a cold, pale limb with sensory and motor deficits'],
+      ['都卜勒無訊號', 'absent arterial Doppler signals'], ['CTA：動脈阻塞', 'CT angiography showing arterial occlusion'],
+      ['廔管無 thrill/bruit', 'absent thrill and bruit over the vascular access'], ['高血鉀', 'hyperkalemia'], ['CK 上升', 'elevated creatine kinase']],
+    opd: [['ABI < 0.9', 'an ankle-brachial index (ABI) below 0.9'], ['血管攝影：多節狹窄', 'angiography showing multisegmental stenosis'],
+      ['靜脈超音波：GSV 逆流 > 0.5 秒', 'venous duplex showing great saphenous vein reflux of more than 0.5 seconds'],
+      ['廔管攝影：吻合處狹窄', 'fistulography showing juxta-anastomotic stenosis']],
+    ddx: [['周邊動脈阻塞疾病', 'Peripheral arterial occlusive disease'], ['急性肢體缺血（栓塞/血栓）', 'Acute limb ischemia (embolic or thrombotic)'],
+      ['深部靜脈栓塞', 'Deep vein thrombosis'], ['糖尿病神經病變', 'Diabetic neuropathy'], ['腰椎神經性跛行', 'Neurogenic claudication'],
+      ['廔管狹窄', 'Vascular access stenosis'], ['慢性靜脈功能不全', 'Chronic venous insufficiency']],
+    plan: {
+      dx: [['ABI 與動脈超音波', 'ABI and arterial duplex'], ['CTA 或血管攝影', 'CT angiography or angiography'], ['廔管超音波/攝影', 'access duplex or fistulography'],
+        ['電解質與 CK', 'electrolytes and creatine kinase']],
+      tx: [['急性缺血立即 Heparin', 'immediate IV heparin for acute limb ischemia'], ['取栓術', 'embolectomy or thrombectomy'],
+        ['血管氣球擴張/支架', 'percutaneous transluminal angioplasty with or without stenting'], ['繞道手術', 'surgical bypass'],
+        ['廔管取栓＋PTA', 'thrombectomy and PTA of the vascular access'], ['暫時性洗腎導管', 'temporary dialysis catheter if needed'],
+        ['靜脈內燒灼', 'endovenous ablation']],
+      ed: [['足部照護衛教', 'foot care education'], ['戒菸', 'smoking cessation'], ['廔管照護', 'vascular access care education']]
+    } },
+  // ---------- 5. Breast ----------
+  { sp: 4, zh: '惡性乳房腫瘤—手術治療', sub: 'IDC/ILC・DCIS・BCS/全切/SLNB/ALND', ward: 0, purpose: 0,
+    dx: [['乳房侵襲性乳管癌', 'Invasive ductal carcinoma of the breast'], ['乳房侵襲性小葉癌', 'Invasive lobular carcinoma of the breast'],
+      ['乳管原位癌', 'Ductal carcinoma in situ (DCIS)']],
+    cc: [['摸到乳房腫塊', 'a palpable breast lump'], ['乳房攝影異常', 'an abnormal screening mammography'], ['乳頭血性分泌物', 'bloody nipple discharge'],
+      ['切片證實乳癌入院手術', 'for surgical treatment of biopsy-proven breast cancer']],
+    sym: [['乳房腫塊', 'a palpable breast lump', 'palpable breast lump'], ['乳頭分泌物', 'nipple discharge', 'nipple discharge'],
+      ['乳頭凹陷', 'nipple retraction', 'nipple retraction'], ['皮膚凹陷/橘皮', "skin dimpling or peau d'orange", 'skin changes'],
+      ['腋下腫塊', 'an axillary lump', 'axillary lump'], ['骨頭痛', 'bone pain', 'bone pain']],
+    er: [['乳房可觸及腫塊', 'a palpable breast mass'], ['腋下淋巴結腫大', 'palpable axillary lymphadenopathy'], ['皮膚潰瘍', 'skin ulceration over the breast']],
+    opd: [['乳房攝影 BI-RADS 4/5', 'mammography showing a BI-RADS category 4 or 5 lesion'],
+      ['超音波：不規則低回音腫塊', 'breast sonography showing an irregular hypoechoic mass'], ['粗針切片：IDC', 'core needle biopsy confirming invasive ductal carcinoma'],
+      ['IHC：ER/PR/HER2/Ki-67', 'immunohistochemistry for ER, PR, HER2, and Ki-67'], ['乳房 MRI', 'breast MRI for extent of disease'],
+      ['分期檢查無遠端轉移', 'staging workup without evidence of distant metastasis'], ['臨床腋下淋巴結陰性', 'a clinically node-negative axilla']],
+    ddx: [['侵襲性乳管癌', 'Invasive ductal carcinoma'], ['侵襲性小葉癌', 'Invasive lobular carcinoma'], ['乳管原位癌', 'Ductal carcinoma in situ'],
+      ['纖維腺瘤', 'Fibroadenoma'], ['葉狀瘤', 'Phyllodes tumor'], ['脂肪壞死', 'Fat necrosis'], ['乳管內乳突瘤', 'Intraductal papilloma']],
+    plan: {
+      dx: [['術前定位（導線/超音波）', 'pre-operative wire or ultrasound-guided localization'], ['分期檢查', 'staging workup as indicated (chest imaging, abdominal sonography, bone scan)'],
+        ['腫瘤標記 CEA/CA15-3', 'tumor markers CEA and CA 15-3']],
+      tx: [['乳房保留手術＋SLNB', 'breast-conserving surgery with sentinel lymph node biopsy'], ['全乳切除＋SLNB/ALND', 'total mastectomy with SLNB or axillary lymph node dissection'],
+        ['照會整外重建', 'plastic surgery consultation for breast reconstruction'], ['術後放療/全身治療 MDT', 'adjuvant radiotherapy and systemic therapy per multidisciplinary team']],
+      ed: [['引流管照護', 'surgical drain care education'], ['上肢運動、預防淋巴水腫', 'arm exercises and lymphedema prevention education']]
+    } },
+  { sp: 4, zh: '惡性乳房腫瘤—化療/標靶/人工血管', sub: '前導性/輔助性化療・標靶治療・Port-A 植入', ward: 0, purpose: 1,
+    dx: [['乳癌接受前導性化療', 'Breast cancer for neoadjuvant chemotherapy'], ['乳癌接受輔助性化療', 'Breast cancer for adjuvant chemotherapy'],
+      ['HER2 陽性乳癌接受標靶治療', 'HER2-positive breast cancer for targeted therapy'], ['乳癌需植入人工血管', 'Breast cancer for Port-A catheter implantation']],
+    cc: [['排程化療', 'for scheduled chemotherapy of breast cancer'], ['化療前植入人工血管', 'for Port-A catheter implantation before chemotherapy'],
+      ['HER2 標靶治療', 'for targeted therapy of HER2-positive breast cancer']],
+    sym: [['噁心嘔吐', 'nausea and vomiting', 'nausea or vomiting'], ['口腔黏膜炎', 'oral mucositis', 'oral mucositis'], ['腹瀉', 'diarrhea', 'diarrhea'],
+      ['手腳麻（神經病變）', 'peripheral neuropathy', 'peripheral neuropathy'], ['手足症候群', 'hand-foot syndrome', 'hand-foot syndrome'],
+      ['喘或心悸', 'dyspnea or palpitations', 'dyspnea or palpitations']],
+    er: [['發燒、嗜中性球低下', 'fever with absolute neutrophil count below 500/uL'], ['人工血管周圍紅腫', 'erythema around the Port-A site'], ['脫水徵象', 'signs of dehydration']],
+    opd: [['ECOG 0-1', 'ECOG performance status 0-1'], ['ANC ≥ 1500、PLT ≥ 100k', 'ANC of at least 1500/uL and platelet count of at least 100,000/uL'],
+      ['肝腎功能可化療', 'adequate hepatic and renal function'], ['LVEF ≥ 50%', 'LVEF of at least 50% on echocardiography'],
+      ['腫瘤縮小（部分反應）', 'a decrease in tumor size (partial response)'], ['B 肝篩檢', 'HBsAg and anti-HBc screening'], ['人工血管功能正常', 'a functioning Port-A catheter']],
+    ddx: [['乳癌進展', 'Breast cancer progression'], ['化療引起骨髓抑制', 'Chemotherapy-induced myelosuppression'],
+      ['人工血管感染/功能不良', 'Port-A catheter infection or malfunction'], ['化療/標靶心臟毒性', 'Anthracycline- or trastuzumab-related cardiotoxicity'],
+      ['B 型肝炎再活化', 'Hepatitis B reactivation']],
+    plan: {
+      dx: [['每次化療前 CBC/DC、生化', 'CBC with differential and biochemistry before each cycle'], ['Trastuzumab 期間每 3 個月心超', 'LVEF monitoring every 3 months during trastuzumab therapy'],
+        ['腫瘤標記', 'tumor markers CEA and CA 15-3'], ['影像評估反應', 'imaging assessment of treatment response']],
+      tx: [['依處方化療（如 AC→Paclitaxel、TC）', 'chemotherapy per protocol (e.g., AC followed by paclitaxel, or TC)'],
+        ['Trastuzumab ± Pertuzumab', 'trastuzumab with or without pertuzumab'], ['止吐預防（AC 類：NK1 RA＋5-HT3 RA＋Dexa＋Olanzapine）', 'antiemetic prophylaxis per guideline (NK1 RA, 5-HT3 RA, dexamethasone, and olanzapine for AC-based regimens)'],
+        ['局麻植入人工血管', 'Port-A catheter implantation under local anesthesia'], ['必要時 G-CSF', 'G-CSF prophylaxis as indicated'],
+        ['HBsAg 陽性給抗病毒藥', 'antiviral prophylaxis for HBsAg-positive patients']],
+      ed: [['嗜中性球低下注意事項', 'neutropenic precautions and fever warning signs'], ['人工血管照護', 'Port-A care education'], ['避孕與生育諮詢', 'contraception and fertility counseling']]
+    } },
+  { sp: 4, zh: '良性乳房腫瘤與乳腺炎', sub: '纖維腺瘤・乳管內乳突瘤・葉狀瘤・乳腺炎併膿瘍', ward: 0, purpose: 0,
+    dx: [['纖維腺瘤', 'Fibroadenoma of the breast'], ['乳管內乳突瘤', 'Intraductal papilloma'], ['葉狀瘤', 'Phyllodes tumor of the breast'],
+      ['急性乳腺炎併乳房膿瘍', 'Acute mastitis with breast abscess']],
+    cc: [['無痛可動乳房腫塊', 'a painless mobile breast lump'], ['快速變大的乳房腫塊', 'a rapidly enlarging breast mass'], ['乳頭分泌物', 'nipple discharge'],
+      ['乳房紅腫疼痛', 'painful breast swelling with erythema']],
+    sym: [['乳房腫塊', 'a breast lump', 'breast lump'], ['快速變大', 'rapid growth of the mass', 'rapid growth'],
+      ['紅腫熱痛', 'erythema, warmth, and tenderness of the breast', 'breast erythema or tenderness'], ['乳頭分泌物', 'nipple discharge', 'nipple discharge'],
+      ['皮膚破潰', 'skin ulceration', 'skin ulceration']],
+    er: [['發燒', 'fever'], ['波動性壓痛腫塊併紅腫', 'a fluctuant tender mass with overlying erythema'], ['WBC/CRP 上升', 'leukocytosis with elevated CRP'],
+      ['超音波：膿瘍', 'breast sonography showing an abscess collection'], ['穿刺抽出膿', 'purulent aspirate on needle aspiration']],
+    opd: [['超音波：邊界清楚橢圓腫塊', 'breast sonography showing a well-circumscribed oval hypoechoic mass'],
+      ['粗針切片：良性', 'core needle biopsy showing a benign lesion'], ['切片：葉狀瘤', 'core needle biopsy suggestive of phyllodes tumor'],
+      ['腫塊 > 3 cm 或持續變大', 'a mass larger than 3 cm or with interval growth'], ['乳管攝影', 'ductography showing an intraductal filling defect']],
+    ddx: [['纖維腺瘤', 'Fibroadenoma'], ['葉狀瘤', 'Phyllodes tumor'], ['乳管內乳突瘤', 'Intraductal papilloma'], ['乳癌', 'Breast cancer'],
+      ['發炎性乳癌', 'Inflammatory breast cancer'], ['乳房膿瘍', 'Breast abscess'], ['肉芽腫性乳腺炎', 'Granulomatous mastitis']],
+    plan: {
+      dx: [['乳房超音波/攝影', 'breast sonography and mammography'], ['膿液培養', 'pus culture and sensitivity'], ['病理確認', 'histopathological confirmation']],
+      tx: [['腫瘤切除', 'surgical excision of the mass'], ['葉狀瘤廣泛切除', 'wide local excision with clear margins for phyllodes tumor'],
+        ['乳管切除', 'microdochectomy'], ['超音波導引抽吸或切開引流', 'ultrasound-guided aspiration or incision and drainage'],
+        ['涵蓋金黃色葡萄球菌之抗生素', 'antibiotics covering Staphylococcus aureus']],
+      ed: [['哺乳者持續哺乳/擠乳', 'continue breastfeeding or breast pumping if lactating'], ['定期追蹤', 'regular breast follow-up']]
+    } },
+  // ---------- 6. Plastic ----------
+  { sp: 5, zh: '顏面與肢體外傷重建', sub: '顏面骨骨折 ORIF・手部肌腱神經斷裂・複雜撕裂傷・燒燙傷', ward: 0, purpose: 0,
+    dx: [['顴骨上頷骨複合體骨折', 'Zygomaticomaxillary complex fracture'], ['下顎骨骨折', 'Mandibular fracture'], ['眼眶底爆裂性骨折', 'Orbital floor blowout fracture'],
+      ['屈指肌腱斷裂併指神經損傷', 'Flexor tendon laceration with digital nerve injury'], ['複雜性撕裂傷', 'Complex laceration'],
+      ['深二度燒燙傷', 'Deep partial-thickness burn']],
+    cc: [['顏面外傷', 'facial trauma after a fall'], ['手部割傷手指無法彎曲', 'a hand laceration with inability to flex the finger'],
+      ['火焰燒傷', 'flame burn injury'], ['熱水燙傷', 'scald burn injury']],
+    sym: [['顏面腫痛', 'facial swelling and pain', 'facial swelling'], ['咬合不正', 'malocclusion', 'malocclusion'], ['複視', 'diplopia', 'diplopia'],
+      ['眶下麻木', 'infraorbital numbness', 'infraorbital numbness'], ['手指無法彎曲', 'inability to flex the finger', 'loss of finger flexion'],
+      ['手指麻木', 'digital numbness', 'digital numbness'], ['燒傷處疼痛水泡', 'blistering and pain over the burn wound', 'blistering']],
+    er: [['骨階梯變形', 'a palpable step-off deformity'], ['眼球運動受限', 'restricted extraocular movement'],
+      ['顏面 CT（3D）骨折', 'facial CT with 3D reconstruction confirming the fracture'], ['DIP/PIP 無法屈曲', 'loss of active flexion at the DIP and PIP joints'],
+      ['兩點辨識覺下降', 'decreased two-point discrimination'], ['燒傷 > 10% TBSA 深二度', 'deep partial-thickness burns involving more than 10% TBSA'],
+      ['吸入性損傷徵象', 'signs of inhalation injury such as singed nasal hair and carbonaceous sputum']],
+    opd: [['腫脹消退待 ORIF', 'resolution of facial swelling for delayed ORIF'], ['預約肌腱神經修補', 'scheduled for tendon and nerve repair'],
+      ['燒傷傷口未癒需植皮', 'an unhealed burn wound requiring skin grafting']],
+    ddx: [['顴骨上頷骨複合體骨折', 'Zygomaticomaxillary complex fracture'], ['眼眶爆裂性骨折', 'Orbital blowout fracture'], ['下顎骨骨折', 'Mandibular fracture'],
+      ['鼻骨骨折', 'Nasal bone fracture'], ['屈指肌腱斷裂', 'Flexor tendon laceration'], ['指神經損傷', 'Digital nerve injury'], ['吸入性損傷', 'Inhalation injury']],
+    plan: {
+      dx: [['顏面 CT 3D 重組', 'facial CT with 3D reconstruction'], ['手部 X 光', 'hand X-ray'], ['燒傷 TBSA 與深度評估', 'assessment of burn TBSA and depth']],
+      tx: [['骨板骨釘 ORIF', 'open reduction and internal fixation with plates and screws'], ['顯微肌腱與神經修補', 'primary flexor tendon repair and microsurgical nerve repair'],
+        ['破傷風預防', 'tetanus prophylaxis'], ['IV 抗生素', 'IV antibiotics'], ['ABA 燒傷輸液（成人約 2 mL/kg/%TBSA 起始）', 'burn resuscitation starting at about 2 mL/kg/%TBSA/24 h in adults, titrated to urine output 0.5 mL/kg/h'],
+        ['燒傷換藥、早期切痂植皮', 'burn wound care with early excision and grafting']],
+      ed: [['手部復健與副木', 'hand therapy and splint education'], ['軟質飲食', 'soft diet education']]
+    } },
+  { sp: 5, zh: '急慢性傷口清創與重建', sub: '壞死性筋膜炎・糖尿病足・褥瘡・NPWT・STSG・皮瓣', ward: 0, purpose: 3,
+    dx: [['壞死性筋膜炎', 'Necrotizing fasciitis'], ['糖尿病足潰瘍併感染', 'Infected diabetic foot ulcer'],
+      ['薦骨四級壓力性損傷', 'Stage 4 sacral pressure injury'], ['慢性不癒合傷口', 'Chronic non-healing wound']],
+    cc: [['腿部快速擴散紅腫劇痛', 'rapidly progressive painful swelling of the leg'], ['足部傷口不癒合', 'a non-healing wound on the foot'],
+      ['薦骨褥瘡', 'a sacral pressure ulcer'], ['慢性傷口需重建', 'for reconstruction of a chronic wound']],
+    sym: [['疼痛與外觀不成比例', 'pain out of proportion to physical findings', 'pain out of proportion'],
+      ['紅腫快速擴散', 'rapidly spreading erythema and swelling', 'rapidly spreading erythema'], ['流膿惡臭', 'purulent foul-smelling discharge', 'purulent discharge'],
+      ['皮膚水泡/發黑', 'skin bullae or dusky discoloration', 'skin bullae or discoloration'], ['局部麻木', 'local numbness', 'local numbness']],
+    er: [['敗血症（心跳快/低血壓）', 'tachycardia and hypotension suggestive of sepsis'], ['皮下捻髮音', 'subcutaneous crepitus'], ['LRINEC ≥ 6', 'a LRINEC score of 6 or higher'],
+      ['高血糖', 'hyperglycemia'], ['X 光/CT：軟組織氣體', 'X-ray or CT showing soft tissue gas'], ['Probe-to-bone 陽性', 'a positive probe-to-bone test'],
+      ['Finger test 陽性', 'a positive finger test']],
+    opd: [['肉芽組織良好可植皮', 'a healthy granulating wound bed ready for grafting'], ['血流灌注足夠', 'adequate limb perfusion on ABI or angiography'],
+      ['MRI：骨髓炎', 'MRI showing osteomyelitis'], ['白蛋白偏低', 'hypoalbuminemia'], ['傷口培養結果', 'wound culture results available']],
+    ddx: [['壞死性筋膜炎', 'Necrotizing fasciitis'], ['蜂窩性組織炎', 'Cellulitis'], ['軟組織膿瘍', 'Soft tissue abscess'], ['骨髓炎', 'Osteomyelitis'],
+      ['深部靜脈栓塞', 'Deep vein thrombosis'], ['氣性壞疽', 'Gas gangrene'], ['缺血性潰瘍', 'Ischemic ulcer']],
+    plan: {
+      dx: [['LRINEC 實驗室', 'laboratory tests for LRINEC score'], ['組織與血液培養', 'tissue and blood cultures'], ['影像評估深部感染/骨髓炎', 'imaging for deep infection or osteomyelitis'],
+        ['ABI 灌注評估', 'ABI for perfusion assessment']],
+      tx: [['緊急根除性清創、24-48 小時二次探查', 'emergent radical debridement with second-look surgery within 24-48 hours'],
+        ['廣效抗生素含 Clindamycin', 'broad-spectrum IV antibiotics including clindamycin'], ['負壓傷口治療', 'negative pressure wound therapy (NPWT)'],
+        ['分層植皮', 'split-thickness skin grafting (STSG)'], ['局部或游離皮瓣', 'local or free flap reconstruction'], ['血糖控制', 'glycemic control'],
+        ['減壓', 'pressure off-loading']],
+      ed: [['糖尿病足部照護', 'diabetic foot care education'], ['個別化翻身計畫（如每 2 小時）', 'individualized repositioning schedule (e.g., every 2 hours)'], ['營養補充', 'nutritional support education']]
+    } },
+  { sp: 5, zh: '美容與自費整形手術', sub: '眼瞼眼袋・隆鼻・隆乳/縮乳・腹部拉皮・疤痕修整', ward: 0, purpose: 0,
+    dx: [['上眼瞼皮膚鬆弛', 'Dermatochalasis of the upper eyelids'], ['下眼瞼眼袋', 'Lower eyelid fat prolapse'], ['美容隆鼻', 'Aesthetic augmentation rhinoplasty'],
+      ['小乳症', 'Micromastia'], ['巨乳症', 'Macromastia'], ['腹部皮膚鬆弛併腹直肌分離', 'Abdominal skin laxity with rectus diastasis'], ['增生性疤痕', 'Hypertrophic scar']],
+    cc: [['上眼皮下垂遮視野', 'excess upper eyelid skin obstructing the visual field'], ['要求隆鼻', 'for aesthetic rhinoplasty'],
+      ['要求隆乳/縮乳', 'for aesthetic breast surgery'], ['產後腹部皮膚鬆弛', 'abdominal skin laxity after pregnancy'], ['疤痕修整', 'for scar revision']],
+    sym: [['上方視野受阻', 'superior visual field obstruction', 'visual field obstruction'], ['眼皮沉重', 'heavy eyelids', 'eyelid heaviness'],
+      ['肩頸痛', 'neck and shoulder pain', 'neck or shoulder pain'], ['乳下皮膚炎', 'inframammary intertrigo', 'intertrigo'],
+      ['腹部皮膚鬆垮', 'redundant abdominal skin', 'redundant abdominal skin'], ['疤痕癢痛', 'pruritus and pain over the scar', 'scar pruritus or pain']],
+    er: [['生命徵象穩定', 'stable vital signs'], ['無急性問題', 'no acute surgical issues']],
+    opd: [['術前照相', 'pre-operative photo documentation'], ['體重穩定 6 個月', 'stable body weight for at least 6 months'], ['不吸菸', 'non-smoking status'],
+      ['乳房影像正常', 'normal pre-operative breast imaging'], ['期待合理', 'realistic expectations after counseling']],
+    ddx: [['眼瞼下垂', 'Blepharoptosis'], ['眉毛下垂', 'Brow ptosis'], ['甲狀腺眼病變', 'Thyroid eye disease'], ['蟹足腫', 'Keloid'],
+      ['增生性疤痕', 'Hypertrophic scar'], ['腹壁疝氣', 'Ventral hernia']],
+    plan: {
+      dx: [['術前照相與標記', 'pre-operative photography and marking'], ['術前抽血/ECG', 'pre-operative blood tests and ECG'], ['乳房影像（乳房手術）', 'breast imaging before breast surgery']],
+      tx: [['上眼瞼整形', 'upper blepharoplasty'], ['經結膜下眼瞼整形', 'transconjunctival lower blepharoplasty'], ['隆鼻（矽膠/自體軟骨）', 'augmentation rhinoplasty with implant or autologous cartilage'],
+        ['隆乳', 'breast augmentation with implants'], ['縮乳', 'reduction mammaplasty'], ['腹部拉皮', 'abdominoplasty'], ['疤痕修整＋類固醇注射', 'scar revision with intralesional steroid injection']],
+      ed: [['術前後戒菸', 'smoking cessation before and after surgery'], ['壓力衣', 'compression garment education'], ['說明自費與預期效果', 'explained self-pay costs and realistic expected outcomes']]
+    } }
+];
+
+// ===== 指引 / 文獻（皆已於 2026-12 以網路查核存在；內容摘要請以原文為準）=====
+const REFS = {
+  tg18: ['TG18', 'Gomi H, et al. Tokyo Guidelines 2018: antimicrobial therapy for acute cholangitis and cholecystitis. J Hepatobiliary Pancreat Sci 2018.', 'https://pubmed.ncbi.nlm.nih.gov/29090866/'],
+  atlanta: ['Atlanta 2012', 'Banks PA, et al. Classification of acute pancreatitis 2012: revision of the Atlanta classification. Gut 2013.', 'https://pubmed.ncbi.nlm.nih.gov/23100216/'],
+  lirads: ['LI-RADS v2018', 'American College of Radiology. CT/MRI LI-RADS v2018 Core.', 'https://acr.org/-/media/ACR/Files/RADS/LI-RADS/LI-RADS-2018-Core'],
+  btf: ['BTF 4th ed', 'Brain Trauma Foundation. Guidelines for the Management of Severe Traumatic Brain Injury, 4th Edition (2016).', 'https://braintrauma.org/s/Management_of_Severe_TBI_4th_Edition.pdf'],
+  sah: ['AHA/ASA aSAH 2023', 'Hoh BL, et al. 2023 Guideline for the Management of Patients With Aneurysmal Subarachnoid Hemorrhage. Stroke 2023.', 'https://pubmed.ncbi.nlm.nih.gov/37212182/'],
+  aorta: ['ACC/AHA Aorta 2022', 'Isselbacher EM, et al. 2022 ACC/AHA Guideline for the Diagnosis and Management of Aortic Disease. Circulation 2022.', 'https://www.acc.org/Latest-in-Cardiology/ten-points-to-remember/2022/11/01/12/21/2022-Guideline-on-Aortic-Disease-2-gl-ad'],
+  svsaaa: ['SVS AAA 2018', 'Chaikof EL, et al. The Society for Vascular Surgery practice guidelines on the care of patients with an abdominal aortic aneurysm. J Vasc Surg 2018.', 'https://pubmed.ncbi.nlm.nih.gov/29268916/'],
+  vhd: ['ACC/AHA VHD 2020', 'Otto CM, et al. 2020 ACC/AHA Guideline for the Management of Patients With Valvular Heart Disease. Circulation 2021.', 'https://pubmed.ncbi.nlm.nih.gov/33332149/'],
+  mist2: ['MIST2', 'Rahman NM, et al. Intrapleural use of tissue plasminogen activator and DNase in pleural infection. N Engl J Med 2011.', 'https://www.expmedndm.ox.ac.uk/publications/publication_modal/170096'],
+  bts: ['BTS Pleural 2023', 'Roberts ME, et al. British Thoracic Society Guideline for pleural disease. Thorax 2023;78:1143.', 'https://thorax.bmj.com/content/78/11/1143'],
+  ssrf: ['WSES/CWIS 2024', 'Surgical stabilization of rib fractures (SSRF): the WSES and CWIS position paper. World J Emerg Surg 2024.', 'https://hsrc.himmelfarb.gwu.edu/gwhpubs/5809'],
+  bci: ['EAST BCI 2012', 'Clancy K, et al. Screening for blunt cardiac injury: an EAST practice management guideline. J Trauma Acute Care Surg 2012.', 'https://pubmed.ncbi.nlm.nih.gov/23114485/'],
+  lrinec: ['LRINEC 2004', 'Wong CH, et al. The LRINEC score: a tool for distinguishing necrotizing fasciitis from other soft tissue infections. Crit Care Med 2004.', 'https://www.qxmd.com/r/15241098'],
+  ssti: ['IDSA SSTI 2014', 'Stevens DL, et al. Practice guidelines for the diagnosis and management of skin and soft tissue infections: 2014 update by the IDSA. Clin Infect Dis 2014.', 'https://pubmed.ncbi.nlm.nih.gov/24973422/'],
+  iwgdf: ['IWGDF/IDSA 2023', 'IWGDF/IDSA guidelines on the diagnosis and treatment of diabetes-related foot infections (2023).', 'https://iwgdfguidelines.org/wp-content/uploads/2023/07/IWGDF-2023-04-Infection-Guideline.pdf'],
+  npiap: ['NPIAP/EPUAP 2019', 'EPUAP/NPIAP/PPPIA. Prevention and Treatment of Pressure Ulcers/Injuries: Clinical Practice Guideline. The International Guideline 2019.', 'https://cambridgemedia.com.au/books-other/prevention-and-treatment-pressure-ulcersinjuries-clinical-practice-guideline-international-guideline-2019'],
+  emesis: ['ASCO Antiemetics 2020', 'Hesketh PJ, et al. Antiemetics: ASCO Guideline Update. J Clin Oncol 2020.', 'https://pubmed.ncbi.nlm.nih.gov/32658626/'],
+  hbv: ['ASCO HBV 2020', 'Hwang JP, et al. Hepatitis B virus screening and management for patients with cancer prior to therapy: ASCO Provisional Clinical Opinion Update. J Clin Oncol 2020.', 'https://ascopost.com/issues/august-25-2020/asco-provisional-clinical-update-offers-new-recommendations-for-hbv-management-in-patients-with-cancer'],
+  flot4: ['FLOT4', 'Al-Batran SE, et al. Perioperative FLOT versus ECF/ECX for locally advanced resectable gastric or GEJ adenocarcinoma (FLOT4). Lancet 2019.', 'https://clinicaltrials.gov/study/NCT01216644'],
+  rectal: ['NCCN Rectal / ASCO LARC 2024', 'NCCN Guidelines: Rectal Cancer (current version); Scott AJ, et al. Management of Locally Advanced Rectal Cancer: ASCO Guideline. J Clin Oncol 2024.', 'https://ascopost.com/articles/2024/09-september/asco-issues-first-guideline-specific-to-locally-advanced-rectal-cancer/'],
+  cardio: ['ASCO Cardiac 2017', 'Armenian SH, et al. Prevention and Monitoring of Cardiac Dysfunction in Survivors of Adult Cancers: ASCO Clinical Practice Guideline. J Clin Oncol 2017.', 'https://pubmed.ncbi.nlm.nih.gov/27918725/'],
+  hernia: ['HerniaSurge 2018', 'HerniaSurge Group. International guidelines for groin hernia management. Hernia 2018.', 'https://pubmed.ncbi.nlm.nih.gov/29330835/'],
+  fn: ['IDSA FN 2010', 'Freifeld AG, et al. Clinical practice guideline for the use of antimicrobial agents in neutropenic patients with cancer: 2010 update by the IDSA. Clin Infect Dis 2011.', 'https://academic.oup.com/cid/article/52/4/e56/382256'],
+  abm36: ['ABM #36 2022', 'Mitchell KB, et al. Academy of Breastfeeding Medicine Clinical Protocol #36: The Mastitis Spectrum, Revised 2022. Breastfeed Med 2022.', 'https://pubmed.ncbi.nlm.nih.gov/?term=Academy+of+Breastfeeding+Medicine+Clinical+Protocol+36+mastitis+spectrum'],
+  vein: ['SVS/AVF 2011', 'Gloviczki P, et al. The care of patients with varicose veins and associated chronic venous diseases: SVS/AVF clinical practice guidelines. J Vasc Surg 2011.', 'https://pubmed.ncbi.nlm.nih.gov/21536172/'],
+  wses_app: ['WSES Appendicitis 2020', 'Di Saverio S, et al. Diagnosis and treatment of acute appendicitis: 2020 update of the WSES Jerusalem guidelines. World J Emerg Surg 2020;15:27.', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC7386163/'],
+  tg18c: ['TG18 Cholecystitis', 'Yokoe M, et al. Tokyo Guidelines 2018: diagnostic criteria and severity grading of acute cholecystitis. J Hepatobiliary Pancreat Sci 2018.', 'https://pubmed.ncbi.nlm.nih.gov/29032636/'],
+  wses_pud: ['WSES PPU 2020', 'Tarasconi A, et al. Perforated and bleeding peptic ulcer: WSES guidelines. World J Emerg Surg 2020;15:3.', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC6947898/'],
+  acg_panc: ['ACG Pancreatitis 2024', 'Tenner S, et al. ACG Guideline: Management of Acute Pancreatitis. Am J Gastroenterol 2024.', 'https://www.mdcalc.com/guidelines/10120/acg/management-acute-pancreatitis'],
+  bologna: ['Bologna ASBO 2017', 'Ten Broek RPG, et al. Bologna guidelines for diagnosis and management of adhesive small bowel obstruction: 2017 update. World J Emerg Surg 2018;13:24.', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC6006983/'],
+  ascrs_hem: ['ASCRS Hemorrhoids', 'Davis BR, et al. ASCRS Clinical Practice Guidelines for the Management of Hemorrhoids. Dis Colon Rectum 2018;61:284-292.', 'https://pubmed.ncbi.nlm.nih.gov/29420423/'],
+  ascrs_abs: ['ASCRS Abscess/Fistula 2022', 'Gaertner WB, et al. ASCRS Clinical Practice Guidelines for the Management of Anorectal Abscess, Fistula-in-Ano, and Rectovaginal Fistula. Dis Colon Rectum 2022.', 'https://guidelinecentral.com/guideline/1971902'],
+  ascrs_div: ['ASCRS Diverticulitis 2020', 'Hall J, et al. ASCRS Clinical Practice Guidelines for the Management of Left-Sided Colonic Diverticulitis. Dis Colon Rectum 2020;63:728-747.', 'https://medicalxpress.com/news/2020-05-treatment-diverticulitis-ascrs-guidelines-published.html'],
+  acr_breast: ['ACR Palpable Breast Mass 2022', 'ACR Appropriateness Criteria: Palpable Breast Masses, 2022 update.', 'https://acsearch.acr.org/docs/69495/Narrative/'],
+  cchr: ['Canadian CT Head Rule', 'Stiell IG, et al. The Canadian CT Head Rule for patients with minor head injury. Lancet 2001;357:1391-6.', ''],
+  nass: ['NASS LDH 2014', 'Kreiner DS, et al. An evidence-based clinical guideline for the diagnosis and treatment of lumbar disc herniation with radiculopathy. Spine J 2014;14:180-91.', 'https://pubmed.ncbi.nlm.nih.gov/24239490/'],
+  fleischner: ['Fleischner 2017', 'MacMahon H, et al. Guidelines for Management of Incidental Pulmonary Nodules Detected on CT Images: Fleischner Society 2017. Radiology 2017;284:228-243.', 'https://pubmed.ncbi.nlm.nih.gov/28240562/'],
+  aba_burn: ['ABA Burn Resuscitation', 'American Burn Association Clinical Practice Guidelines on Burn Shock Resuscitation (summary: Am Fam Physician 2025).', 'https://www.aafp.org/afp/2025/0800/practice-guidelines-resuscitation-patients-burns'],
+  cdc_tet: ['CDC Tetanus', 'CDC. Clinical guidance for wound management to prevent tetanus.', 'https://www.cdc.gov/tetanus/hcp/clinical-guidance/'],
+  ali: ['ESVS ALI 2020', 'Björck M, et al. ESVS 2020 Clinical Practice Guidelines on the Management of Acute Limb Ischaemia. Eur J Vasc Endovasc Surg 2020.', 'https://lup.lub.lu.se/search/publication/36a0339e-1d78-46fd-bd33-14374db984aa']
+};
+// 依英文選項文字自動對應文獻
+const REF_RULES = [
+  [/Tokyo Guidelines|Murphy's sign|gallbladder wall thickening|ERCP|PTGBD|laparoscopic cholecystectomy/, 'tg18'],
+  [/lipase more than three times/, 'atlanta'],
+  [/arterial-phase hyperenhancement/, 'lirads'],
+  [/post-traumatic seizure|ICP control/, 'btf'],
+  [/nimodipine|aneurysm clipping or endovascular coiling/, 'sah'],
+  [/anti-impulse|inter-arm|intimal flap|ascending aortic replacement|TEVAR for complicated/, 'aorta'],
+  [/at least 5\.5 cm|more than 1 cm per year/, 'svsaaa'],
+  [/AVA < 1\.0|aortic valve replacement or TAVI/, 'vhd'],
+  [/tPA and DNase/, 'mist2'],
+  [/tPA and DNase|pH < 7\.2|pleural fluid analysis|bullectomy with pleurodesis|avoid air travel/, 'bts'],
+  [/SSRF|paradoxical chest wall/, 'ssrf'],
+  [/blunt cardiac injury screening|ECG changes and elevated troponin/, 'bci'],
+  [/LRINEC/, 'lrinec'],
+  [/including clindamycin|radical debridement/, 'ssti'],
+  [/probe-to-bone|pressure off-loading|diabetic foot care/, 'iwgdf'],
+  [/repositioning/, 'npiap'],
+  [/antiemetic prophylaxis/, 'emesis'],
+  [/HBsAg/, 'hbv'],
+  [/FLOT/, 'flot4'],
+  [/capecitabine or infusional 5-FU|cT3N1|restaging pelvic MRI/, 'rectal'],
+  [/LVEF of at least 50%|LVEF monitoring/, 'cardio'],
+  [/hernia repair with mesh|positive cough impulse/, 'hernia'],
+  [/neutrophil count below 500|neutropenic precautions/, 'fn'],
+  [/breastfeeding|Staphylococcus aureus|aspiration or incision and drainage/, 'abm36'],
+  [/saphenous vein reflux|endovenous ablation/, 'vein'],
+  [/heparin for acute limb|embolectomy|cold, pale limb/, 'ali'],
+  [/Alvarado|AIR score|appendectomy|appendicolith|periappendiceal abscess/, 'wses_app'],
+  [/Tokyo Guidelines 2018|Grade I\/II with acceptable|gallbladder drainage|Grade III: organ support/, 'tg18c'],
+  [/omental patch|H\. pylori|sealed perforation/, 'wses_pud'],
+  [/lipase\/amylase >3x|lactated Ringer|sterile necrosis|Early oral feeding|same admission/, 'acg_panc'],
+  [/lipase\/amylase >3x|lipase >3 times/, 'atlanta'],
+  [/Water-soluble contrast|adhesiolysis|Non-operative trial/, 'bologna'],
+  [/Lichtenstein|TEP\/TAPP|Watchful waiting|laparoendoscopic approach/, 'hernia'],
+  [/rubber band ligation|Goligher|Excisional hemorrhoidectomy/, 'ascrs_hem'],
+  [/Prompt incision and drainage|seton/, 'ascrs_abs'],
+  [/selective use of antibiotics|Hartmann|Elective sigmoid colectomy/, 'ascrs_div'],
+  [/Imaging by age|BI-RADS 3 lesion/, 'acr_breast'],
+  [/Canadian CT Head Rule/, 'cchr'],
+  [/craniotomy\) for thickness|ICP monitoring|SBP >=100-110/, 'btf'],
+  [/Secure aneurysm|Oral nimodipine|Hunt-Hess|External ventricular drain for acute/, 'sah'],
+  [/Discectomy|epidural steroid|Conservative treatment first/, 'nass'],
+  [/beta-blocker first|complicated type B|Stanford type A: emergency/, 'aorta'],
+  [/SAVR|TAVI generally|Symptomatic severe AS/, 'vhd'],
+  [/needle aspiration, ambulatory|VATS bullectomy|Avoid diving|conservative management with observation/, 'bts'],
+  [/Fleischner|Solid nodule >8 mm/, 'fleischner'],
+  [/2 mL\/kg\/%TBSA|Escharotomy/, 'aba_burn'],
+  [/[Tt]etanus prophylaxis/, 'cdc_tet'],
+  [/NPIAP|Pressure redistribution/, 'npiap']
+];
+const refsFor = en => REF_RULES.filter(r => r[0].test(en || '')).map(r => r[1]).filter((k, i, a) => a.indexOf(k) === i);
+// ===== 離線臨床中英夾雜翻譯引擎（由種子程式擴充）=====
+const CJK_RE = /[㐀-䶿一-鿿豈-﫿]/;
+const CJK_ALL = /[　-〿㐀-䶿一-鿿豈-﫿＀-￯]/g;
+
+// 詞庫：「中文|English」每行一筆；執行時自動依中文長度由長到短排序，避免短詞先吃掉長詞
+const DICT_SRC = `
+大腸鏡切片|colonoscopic biopsy
+胃鏡切片|endoscopic biopsy
+放射腫瘤科|radiation oncology
+血液腫瘤科|hematology-oncology
+腫瘤科|oncology
+食指|index finger
+中指|middle finger
+無名指|ring finger
+小指|little finger
+拇指|thumb
+大拇指|thumb
+割傷|laceration
+刀傷|cut wound
+咬傷|bite wound
+延伸至|radiating to
+延伸到|radiating to
+放射至|radiating to
+放射到|radiating to
+痛到|radiating to
+左腿|left leg
+右腿|right leg
+腿|leg
+腳|foot
+手|hand
+左|left
+右|right
+術前|pre-operative
+麻醉評估|anesthesia evaluation
+評估|evaluation
+檢查|examination
+治療|treatment
+藥物|medication
+越來越嚴重|progressively worsened
+越來越痛|progressively worsening pain
+開始|
+大約|approximately
+約|approximately
+膽囊切除|cholecystectomy
+闌尾切除|appendectomy
+全乳切除|mastectomy
+部分乳房切除|partial mastectomy
+切除|resection
+開顱|craniotomy
+繞道|bypass
+支架|stent
+氣球擴張|balloon angioplasty
+截肢|amputation
+縫合|suture repair
+瞳孔放大|pupil dilatation
+瞳孔|pupil
+放大|enlarged
+變大|enlarged
+縮小|decreased in size
+接受手術|underwent surgery
+外傷病史|trauma history
+頭部外傷|head trauma
+外傷|trauma
+椎間盤突出|herniated intervertebral disc (HIVD)
+壓迫神經根|with nerve root compression
+壓迫神經|with neural compression
+壓迫脊髓|with spinal cord compression
+壓迫|compression
+硬腦膜下出血|subdural hematoma
+慢性硬腦膜下出血|chronic subdural hematoma
+硬腦膜外出血|epidural hematoma
+蜘蛛網膜下腔出血|subarachnoid hemorrhage
+顱內出血|intracranial hemorrhage
+腦出血|intracerebral hemorrhage
+腦挫傷|cerebral contusion
+腦震盪|concussion
+中線偏移|midline shift
+腦腫瘤|intracranial brain tumor
+腦膜瘤|meningioma
+膠質瘤|glioma
+腦轉移|brain metastasis
+腦動脈瘤|intracranial aneurysm
+動脈瘤|aneurysm
+水腦症|hydrocephalus
+水腦|hydrocephalus
+脊椎狹窄|spinal stenosis
+椎管狹窄|spinal canal stenosis
+脊椎滑脫|spondylolisthesis
+滑脫|spondylolisthesis
+壓迫性骨折|compression fracture
+爆裂性骨折|burst fracture
+馬尾症候群|cauda equina syndrome
+骨質疏鬆|osteoporosis
+骨折|fracture
+浸潤性乳管癌|invasive ductal carcinoma
+侵襲性乳管癌|invasive ductal carcinoma
+侵襲性小葉癌|invasive lobular carcinoma
+原位癌|carcinoma in situ
+乳癌|breast carcinoma
+乳房腫塊|breast lump
+纖維腺瘤|fibroadenoma
+乳突瘤|papilloma
+葉狀瘤|phyllodes tumor
+乳腺炎|mastitis
+人工血管|Port-A catheter
+前導性化療|neoadjuvant chemotherapy
+輔助性化療|adjuvant chemotherapy
+化學治療|chemotherapy
+化療|chemotherapy
+標靶治療|targeted therapy
+標靶|targeted therapy
+放射治療|radiotherapy
+電療|radiotherapy
+毛玻璃結節|ground-glass opacity (GGO) nodule
+肺結節|pulmonary nodule
+肺腺癌|lung adenocarcinoma
+肺癌|lung cancer
+縱膈腔腫瘤|mediastinal tumor
+胸腺瘤|thymoma
+食道癌|esophageal cancer
+自發性氣胸|spontaneous pneumothorax
+氣胸|pneumothorax
+膿胸|thoracic empyema
+血胸|hemothorax
+肋膜積水|pleural effusion
+肋膜積液|pleural effusion
+多發性肋骨骨折|multiple displaced rib fractures
+肋骨骨折|rib fractures
+連枷胸|flail chest
+胸骨骨折|sternal fracture
+肺挫傷|pulmonary contusion
+壞死性筋膜炎|necrotizing fasciitis
+蜂窩性組織炎|cellulitis
+膿瘍|abscess
+清創手術|surgical wound debridement
+清創|debridement
+分層植皮|split-thickness skin grafting (STSG)
+植皮|skin grafting
+皮瓣重建|flap reconstruction
+皮瓣|flap
+負壓|negative pressure wound therapy
+顏面骨骨折|maxillofacial fracture
+糖尿病足|diabetic foot
+褥瘡|pressure ulcer
+壓瘡|pressure ulcer
+燒燙傷|burn injury
+燙傷|scald burn
+燒傷|burn injury
+撕裂傷|laceration
+肌腱斷裂|tendon laceration
+神經斷裂|nerve laceration
+疤痕|scar
+蟹足腫|keloid
+眼袋|lower eyelid bags
+主動脈剝離|acute aortic dissection
+主動脈瘤|aortic aneurysm
+腹主動脈瘤|abdominal aortic aneurysm
+洗腎廔管阻塞|AV fistula thrombosis
+廔管阻塞|vascular access thrombosis
+冠狀動脈|coronary artery
+冠心病|coronary artery disease
+心肌梗塞|myocardial infarction
+心衰竭|heart failure
+主動脈瓣狹窄|aortic stenosis
+二尖瓣逆流|mitral regurgitation
+靜脈曲張|varicose veins
+周邊動脈阻塞|peripheral arterial occlusive disease
+洗腎|hemodialysis
+血液透析|hemodialysis
+膽結石|gallstones
+急性膽囊炎|acute cholecystitis
+膽囊炎|cholecystitis
+膽管炎|cholangitis
+胰臟炎|pancreatitis
+肝癌|hepatocellular carcinoma
+肝腫瘤|liver tumor
+胰臟癌|pancreatic cancer
+大腸直腸癌|colorectal cancer
+大腸癌|colorectal cancer
+直腸癌|rectal cancer
+結腸癌|colon cancer
+憩室炎|diverticulitis
+痔瘡|hemorrhoids
+肛門廔管|anal fistula
+廔管|fistula
+肛門膿瘍|perianal abscess
+闌尾炎|appendicitis
+盲腸炎|appendicitis
+消化道穿孔|hollow organ perforation
+胃穿孔|gastric perforation
+穿孔|perforation
+腸阻塞|bowel obstruction
+腸沾黏|intestinal adhesion
+疝氣|hernia
+腹股溝疝氣|inguinal hernia
+嵌頓|incarceration
+腫瘤|tumor
+腫塊|mass
+淋巴結|lymph node
+轉移|metastasis
+復發|recurrence
+高血壓|hypertension
+糖尿病|diabetes mellitus
+高血脂|hyperlipidemia
+慢性腎臟病|chronic kidney disease
+腎衰竭|renal failure
+中風|stroke
+B肝|chronic hepatitis B
+C肝|chronic hepatitis C
+肝硬化|liver cirrhosis
+氣喘|asthma
+慢性阻塞性肺病|COPD
+心房顫動|atrial fibrillation
+抗凝血劑|anticoagulants
+抗血小板|antiplatelet agents
+阿斯匹靈|aspirin
+保栓通|clopidogrel
+可邁丁|warfarin
+抽菸|smoking
+吸菸|smoking
+喝酒|alcohol consumption
+檳榔|betel nut chewing
+右上腹痛|right upper quadrant abdominal pain
+左上腹痛|left upper quadrant abdominal pain
+右下腹痛|right lower quadrant abdominal pain
+左下腹痛|left lower quadrant abdominal pain
+上腹痛|epigastric pain
+下腹痛|lower abdominal pain
+右上腹|right upper quadrant
+左上腹|left upper quadrant
+右下腹|right lower quadrant
+左下腹|left lower quadrant
+腹痛|abdominal pain
+肚子痛|abdominal pain
+胃痛|epigastric pain
+下背痛|low back pain
+背痛|back pain
+腰痛|low back pain
+頭痛|headache
+頭暈|dizziness
+胸痛|chest pain
+胸悶|chest tightness
+呼吸困難|dyspnea
+呼吸喘|shortness of breath
+喘|dyspnea
+咳嗽|cough
+咳血|hemoptysis
+有痰|productive cough
+痰|sputum
+發燒|fever
+畏寒|chills
+發冷|chills
+寒顫|chills
+噁心|nausea
+嘔吐|vomiting
+吐血|hematemesis
+腹瀉|diarrhea
+拉肚子|diarrhea
+便秘|constipation
+腹脹|abdominal distension
+解血便|passage of bloody stool
+血便|bloody stool
+解黑便|passage of tarry stool
+黑便|tarry stool
+黃疸|jaundice
+茶色尿|tea-colored urine
+灰白便|acholic stool
+食慾差|poor appetite
+食慾不振|anorexia
+體重減輕|weight loss
+倦怠|malaise
+疲倦|fatigue
+四肢無力|generalized weakness
+肢體無力|limb weakness
+無力|weakness
+手麻|numbness of the hands
+腳麻|numbness of the feet
+麻木|numbness
+意識不清|consciousness disturbance
+意識改變|altered consciousness
+昏迷|coma
+暈倒|syncope
+昏倒|syncope
+暈厥|syncope
+抽搐|seizure
+癲癇|seizure
+尿失禁|urinary incontinence
+失禁|incontinence
+解尿困難|difficulty in voiding
+尿滯留|urinary retention
+吞嚥困難|dysphagia
+聲音沙啞|hoarseness
+紅腫熱痛|erythema, warmth, swelling, and tenderness
+紅腫|erythematous swelling
+腫脹|swelling
+劇痛|severe pain
+疼痛|pain
+壓痛|tenderness
+傷口|wound
+流膿|purulent discharge
+化膿|suppuration
+潰瘍|ulcer
+壞死|necrosis
+水泡|blisters
+出血|bleeding
+機車車禍|a motorcycle accident
+車禍後|after a traffic accident
+車禍|a traffic accident
+跌倒後|after a fall
+跌倒|a fall
+摔倒|a fall
+撞到頭|head strike
+手術後|after surgery
+術後|postoperatively
+化療後|after chemotherapy
+飯後|postprandially
+進食後|after meals
+腹股溝|groin
+腹部|abdomen
+頸椎|cervical spine
+胸椎|thoracic spine
+腰椎|lumbar spine
+脊椎|spine
+脖子|neck
+乳房|breast
+乳頭|nipple
+腋下|axilla
+肛門|anus
+眼睛|eyes
+鼻子|nose
+臉部|face
+肋骨|ribs
+膽囊|gallbladder
+總膽管|common bile duct
+胰臟|pancreas
+大腸|colon
+直腸|rectum
+闌尾|appendix
+小腸|small bowel
+食道|esophagus
+主動脈|aorta
+心臟|heart
+腎臟|kidney
+手指|finger
+下肢|lower limbs
+上肢|upper limbs
+皮膚|skin
+外院MRI|outside hospital MRI
+外院轉來|transferred from an outside hospital
+外院轉診|referred from an outside hospital
+從外院|from an outside hospital
+在外院|at an outside hospital
+外院|outside hospital
+當地診所|local clinic
+診所拿藥|obtained medication from a local clinic
+在診所|at a local clinic
+去診所|visited a local clinic
+到診所|visited a local clinic
+至診所|visited a local clinic
+診所|local clinic
+本院|our hospital
+我們醫院|our hospital
+門診|outpatient clinic
+急診|emergency department
+掛急診|visited the emergency department
+核磁共振|MRI
+電腦斷層|CT scan
+心臟超音波|echocardiography
+超音波|ultrasonography
+乳房攝影|mammography
+胸部X光|chest X-ray
+X光|X-ray
+大腸鏡|colonoscopy
+胃鏡|EGD
+內視鏡|endoscopy
+心導管|cardiac catheterization
+血管攝影|angiography
+骨頭掃描|bone scan
+正子|PET-CT
+粗針切片|core needle biopsy
+切片|biopsy
+病理|pathology
+抽血|blood tests
+白血球|white blood cell count
+發炎指數|inflammatory markers
+上升|elevated
+升高|elevated
+偏高|elevated
+下降|decreased
+偏低|low
+正常|within normal limits
+異常|abnormal
+腹腔鏡|laparoscopic
+胸腔鏡|VATS
+微創|minimally invasive
+開過刀|had undergone surgery
+開刀|surgery
+手術|surgery
+引流|drainage
+放胸管|chest tube insertion
+胸管|chest tube
+輸血|blood transfusion
+抗生素|antibiotics
+止痛藥|analgesics
+吃藥|took oral medication
+服藥|took medication
+點滴|IV fluids
+打針|received an injection
+住院|admission
+安排入院|scheduled for admission
+安排打|scheduled for
+安排|scheduled for
+會診|consultation
+照會|consulted
+轉診|referred
+轉院|transferred
+追蹤|follow-up
+惡化|worsened
+改善|improved
+加劇|aggravated
+突然|sudden
+突發|sudden onset of
+逐漸|gradually
+越來越|progressively
+反覆|recurrent
+持續|persistent
+間歇性|intermittent
+劇烈|severe
+輕微|mild
+嚴重|severe
+有點|mild
+一直|persistently
+常常|frequently
+偶爾|occasionally
+每天|daily
+今天|today
+今早|this morning
+昨天|yesterday
+昨晚|last night
+前天|two days ago
+上週|last week
+上禮拜|last week
+上個月|last month
+去年|last year
+最近|recently
+之前|previously
+曾經|previously
+曾|previously
+目前|currently
+現在|currently
+入院前|before admission
+接受|underwent
+做過|underwent
+診斷為|diagnosed with
+確診|diagnosed with
+診斷|diagnosis
+懷疑|suspected
+疑似|suspected
+建議|recommended
+給予|given
+服用|taking
+使用|using
+停用|discontinued
+停藥|discontinued medication
+就醫|sought medical attention
+求診|sought medical attention
+看診|visited
+發現有|revealed
+發現|revealed
+顯示|showed
+證實為|confirmed
+證實|confirmed
+未見|showed no
+合併|with
+伴隨|associated with
+左側|left
+右側|right
+雙側|bilateral
+但是|but
+但|but
+而且|and
+因為|because of
+因此|therefore
+所以|therefore
+然後|then
+之後|afterward
+後來|later
+以及|and
+也|also
+仍|still
+還|still
+又|again
+公分|cm
+公釐|mm
+毫升|mL
+西西|mL
+公斤|kg
+`;
+const DICT = DICT_SRC.trim().split('\n').map(l => l.split('|')).filter(p => p.length === 2 && p[0])
+  .sort((a, b) => b[0].length - a[0].length);
+
+const ZH_NUM = { '零': 0, '一': 1, '二': 2, '兩': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9 };
+function cnToInt(t) {
+  if (/^[零一二兩三四五六七八九]$/.test(t)) return ZH_NUM[t];
+  const m = t.match(/^([一二兩三四五六七八九])?十([一二三四五六七八九])?$/);
+  return m ? (m[1] ? ZH_NUM[m[1]] : 1) * 10 + (m[2] ? ZH_NUM[m[2]] : 0) : null;
+}
+const UNIT = { '小時': 'hour', '天': 'day', '日': 'day', '週': 'week', '周': 'week', '禮拜': 'week', '星期': 'week', '個月': 'month', '個多月': 'month', '年': 'year' };
+const plural = (n, u) => `${n} ${u}${+n === 1 ? '' : 's'}`;
+const joinEn = (arr, conj = 'and') =>
+  arr.length <= 1 ? (arr[0] || '') :
+  arr.length === 2 ? `${arr[0]} ${conj} ${arr[1]}` :
+  `${arr.slice(0, -1).join(', ')}, ${conj} ${arr[arr.length - 1]}`;
+const capFirst = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+// 句首若非縮寫則轉小寫（DCIS、HIVD、CT 等保持大寫）
+const lowerFirst = s => (s && /^[A-Z][a-z]/.test(s)) ? s.charAt(0).toLowerCase() + s.slice(1) : s;
+
+// 時間 / 數字 / 單位前處理（修正種子程式「3小時前→for 3 hours前」與裸數字順序問題）
+function preTime(s) {
+  s = s.replace(/([零一二兩三四五六七八九十]{1,3})(?=\s*多?\s*(?:個多月|個月|小時|天|日|週|周|禮拜|星期|年|次|歲|公分|公斤|度|顆|cm|mm|kg))/g,
+    (m, t) => { const n = cnToInt(t); return n == null ? m : String(n); });
+  return s
+    .replace(/第\s*(\d+)\s*(?:次|個)\s*(?:療程)?\s*(?:的)?\s*(?:化學治療|化療)/g, ' cycle #$1 chemotherapy ')
+    .replace(/第\s*(\d+)\s*(?:次|個)\s*(?:療程)?\s*(?:的)?\s*標靶(?:治療)?/g, ' cycle #$1 targeted therapy ')
+    .replace(/([123])\s*度\s*(?:燒燙傷|燒傷|燙傷)/g, (m, n) => ` ${['first', 'second', 'third'][n - 1]}-degree burn `)
+    .replace(/(\d+)\s*歲/g, ' $1-year-old ')
+    .replace(/(\d+)\s*(多)?\s*(個多月|個月|小時|禮拜|星期|天|日|週|周|年)(多)?\s*(前|以來|來)?/g, (m, n, d1, u, d2, suf) => {
+      const more = (d1 || d2 || u === '個多月') ? 'more than ' : '';
+      const w = plural(n, UNIT[u]);
+      if (suf === '前') return ` ${more}${w} ago `;
+      if (suf) return ` for the past ${more}${w} `;
+      return ` for ${more}${w} `;
+    })
+    .replace(/半年前/g, ' 6 months ago ').replace(/半年/g, ' for 6 months ')
+    .replace(/(\d+(?:\.\d+)?)\s*度\s*C?/g, (m, n) => (+n >= 34 && +n <= 43) ? ` ${n}°C ` : ` ${n} degrees `)
+    .replace(/(\d)\s*[~～]\s*(\d)/g, '$1-$2');
+}
+
+// 片語前處理：在判斷句首否定之前先處理「沒改善」「無法」等，避免被誤判成否定句
+function prePhrase(s) {
+  return s
+    .replace(/(?:並沒有|沒有|沒|未|無|不見)(?:改善|好轉|緩解)/g, ' without improvement ')
+    .replace(/無法/g, ' inability to ')
+    .replace(/不(?:舒服|適)/g, ' discomfort ')
+    .replace(/(?:的)?(?:情形|狀況|症狀|現象|問題)$/g, '');
+}
+
+const WAS_VERB = /^(scheduled|referred|transferred|admitted|treated|diagnosed|brought|sent|found|noted|managed|given|told|advised|followed)\b/;
+const ACT_VERB = /^(underwent|received|visited|took|had|reported|complained|denied|presented|developed|experienced|sought|fell|suffered|sustained|came|went|used|stopped|discontinued|completed|refused|obtained|was|is)\b/;
+const ADV = /^(previously|recently|then|later|also|still|initially|subsequently|currently)\s+/;
+
+
+const VERB_RE = /\b(was|were|is|are|had|has|revealed|showed|confirmed|worsened|improved|aggravated|began|underwent|received|denied|reported|developed|noted|scheduled|referred|transferred|visited|took|obtained|sought|fell|started)\b/;
+// 中文語序「時間→事件」改為英文「事件→時間」：3天前跌倒後頭痛 → headache after a fall 3 days ago
+function reorder(en, full) {
+  let T = '', A = '', m;
+  m = en.match(/^((?:more than )?\d+ \w+ ago|yesterday|last night|this morning|today|two days ago|last week|last month|last year|recently)\s*,?\s+(.+)$/i);
+  if (m) { T = m[1]; en = m[2]; }
+  m = en.match(/^(after (?:a fall|a traffic accident|surgery|meals|chemotherapy)|postprandially)\s*,?\s+(.+)$/i);
+  if (m) { A = m[1]; en = m[2]; }
+  if (!T && !A) return en;
+  if (!full) return [en, A, T.replace(/^((?:more than )?\d+ \w+) ago$/, 'for $1')].filter(Boolean).join(' ');
+  const verb = VERB_RE.test(en);
+  return [en, A, T ? ((verb || A) ? T : 'began ' + T) : ''].filter(Boolean).join(' ');
+}
+
+function dictReplace(s, unknown) {
+  for (const [zh, en] of DICT) if (s.includes(zh)) s = s.split(zh).join(' ' + en + ' ');
+  s = s.replace(/以及|及|與|和|跟/g, ' and ')
+    .replace(/、/g, ', ')
+    .replace(/並沒有|沒有|沒|並無|無/g, ' no ')
+    .replace(/否認/g, ' denied ')
+    .replace(/有|併/g, ' with ')
+    .replace(/未|不/g, ' not ')
+    .replace(/[的了著過呢嗎吧啊喔很就都個顆位條在被把將於從到]/g, ' ');
+  const left = s.match(/[㐀-䶿一-鿿豈-﫿]+/g);
+  if (left) left.forEach(w => { if (!unknown.includes(w)) unknown.push(w); });
+  return s.replace(CJK_ALL, ' ');
+}
+
+function tidy(s) {
+  return s
+    .replace(/[“”"「」『』]/g, '')
+    .replace(/\s+/g, ' ')
+    .replace(/\s+([,.;:)])/g, '$1').replace(/\(\s+/g, '(')
+    .replace(/,\s*,/g, ',')
+    .replace(/\b(with|and)(\s+\1\b)+/gi, '$1')
+    .replace(/\b(revealed|showed|confirmed|reported|denied)\s+with\b/gi, '$1')
+    .replace(/\bno with\b/gi, 'no')
+    .replace(/\band with\b/gi, 'with')
+    .replace(/\bwith\s+(but|and|or)\b/gi, '$1')
+    .replace(/(?:^|\s)(?:with|and|but|,)\s+$/i, '')
+    .replace(/^\s*(?:with|and|but|,)\s+/i, '')
+    .replace(/\bat (an? [\w ]+?(?:clinic|hospital))\s+(\w.*)$/i, (m, a, b) => /^(revealed|showed)/.test(b) ? m : `${b} at ${a}`)
+    .replace(/\boutside hospital (MRI|CT scan|CT|ultrasonography|colonoscopic biopsy|endoscopic biopsy|biopsy|X-ray|PET-CT|endoscopy|colonoscopy|EGD|mammography)\b/g, '$1 at an outside hospital')
+    .replace(/\bfor (\d+ \w+) ago\b/g, '$1 ago')
+    .replace(/\bfever (\d+(?:\.\d+)?°C)/gi, 'fever up to $1')
+    .trim()
+    .replace(/[.,;]+$/, '')
+    .trim();
+}
+
+/**
+ * translateClinicalNoteOffline(raw, sex, asFullSentence) -> { en, unknown }
+ *  asFullSentence=true：每個子句輸出完整英文病歷句（含主詞 He/She）
+ *  asFullSentence=false：輸出片語（給主訴、診斷、共病、Plan 用）
+ */
+function translateClinicalNoteOffline(rawText, sex = 'M', asFullSentence = true) {
+  const unknown = [];
+  if (!rawText || !rawText.trim()) return { en: '', unknown };
+  const Subj = sex === 'F' ? 'She' : 'He';
+  let s = rawText.trim().replace(/^[\s"'「『“]+|[\s"'」』”]+$/g, '');
+  // 先依中文句讀分句（英文逗號保留在子句內當列舉），再全形轉半形
+  const clauses = s.split(/[，。；！？\n]+|;\s*/)
+    .map(c => c.replace(/[\uff01-\uff5e]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xfee0)).replace(/\u3000/g, ' ').trim())
+    .filter(Boolean);
+  const out = [];
+  for (let c of clauses) {
+    c = preTime(c);
+    c = prePhrase(c);
+    c = c.replace(/^\s*(?:但是|但|而且|並且|且|另外|此外)\s*/, '').replace(/^\s*(?:病人|患者|病患|個案|本人|他|她)\s*/, '');
+    let mode = 'plain';
+    if (/^\s*(?:主訴|自述|自訴|表示|抱怨|說)/.test(c)) { mode = 'report'; c = c.replace(/^\s*(?:主訴|自述|自訴|表示|抱怨|說)\s*(?:有)?/, ''); }
+    if (/^\s*(?:並沒有|沒有|沒|並無|無明顯|否認有|否認|未曾|從未|不曾|未有|無)/.test(c)) {
+      mode = 'deny'; c = c.replace(/^\s*(?:並沒有|沒有|沒|並無|無明顯|否認有|否認|未曾|從未|不曾|未有|無)\s*(?:任何)?/, '');
+    } else if (/^\s*(?:未見|未發現|沒看到)/.test(c)) {
+      mode = 'nonote'; c = c.replace(/^\s*(?:未見|未發現|沒看到)\s*/, '');
+    } else if (/^\s*有(?!些|時|點)/.test(c)) {
+      if (mode === 'plain') mode = 'had';
+      c = c.replace(/^\s*有\s*/, '');
+    }
+    let en = tidy(dictReplace(c, unknown));
+    if (!en) continue;
+    if (mode === 'deny' || mode === 'nonote') {
+      const items = en.split(/\s*,\s*(?:and\s+)?|\s+and\s+/).filter(Boolean);
+      en = joinEn(items, 'or');
+    }
+    if (!asFullSentence) {
+      en = reorder(en, false);
+      out.push(mode === 'deny' || mode === 'nonote' ? `no ${en}` : en);
+      continue;
+    }
+    en = reorder(en, asFullSentence);
+    let sent;
+    if (mode === 'deny') sent = `${Subj} denied any ${en}`;
+    else if (mode === 'nonote') sent = `No ${en} was noted`;
+    else if (mode === 'report') sent = `${Subj} reported ${en}`;
+    else if (mode === 'had') sent = `${Subj} had ${en}`;
+    else {
+      const low = lowerFirst(en);
+      if (WAS_VERB.test(low)) sent = `${Subj} was ${low}`;
+      else if (ACT_VERB.test(low) || (ADV.test(low) && /^(?:\w+\s+)(?:underwent|received|visited|took|had|was|sought|developed|experienced|came|went|completed|used|stopped|discontinued|obtained|reported)\b/.test(low))) sent = `${Subj} ${low}`;
+      else if (ADV.test(low) && WAS_VERB.test(low.replace(ADV, ''))) sent = `${Subj} was ${low}`;
+      else if (!VERB_RE.test(low) && !/^[A-Z]{2,}/.test(en) && !/^\d/.test(en)) sent = `${Subj} had ${low}`;
+      else sent = capFirst(en);
+    }
+    out.push(sent.replace(/\s+/g, ' ').trim() + '.');
+  }
+  const en = asFullSentence ? out.join(' ') : out.join(', ');
+  return { en: en.replace(CJK_ALL, '').replace(/\s+/g, ' ').trim(), unknown };
+}
+
+// 已手動編輯的英文：依性別替換代名詞
+function fixPronoun(t, sex) {
+  if (sex === 'F') return t.replace(/\bHe\b/g, 'She').replace(/\bhe\b/g, 'she').replace(/\bHis\b/g, 'Her').replace(/\bhis\b/g, 'her').replace(/\bHim\b/g, 'Her').replace(/\bhim\b/g, 'her').replace(/\bhimself\b/g, 'herself');
+  return t.replace(/\bShe\b/g, 'He').replace(/\bshe\b/g, 'he').replace(/\bHer\b/g, 'His').replace(/\bher\b/g, 'his').replace(/\bherself\b/g, 'himself');
+}
+const sanitize = t => (t || '').replace(CJK_ALL, ' ').replace(/[“”"「」『』]/g, '').replace(/[ \t]+/g, ' ').replace(/ +([,.;])/g, '$1').trim();
+
+// ===== 病歷全文組裝器（由種子程式擴充：冠詞 a/an、with/for 主訴、partial 狀態可預覽）=====
+function buildPureEnglishAdmissionNote(st, mod) {
+  const isF = st.sex === 'F';
+  const subj = isF ? 'she' : 'he';
+  const Subj = isF ? 'She' : 'He';
+  const genderNoun = st.sex ? (isF ? 'female' : 'male') : 'patient';
+  const B = '___';
+  const routeText = st.route === 'OPD' ? 'outpatient department (OPD)' : st.route === 'ER' ? 'emergency department (ER)' : B;
+  const age = st.age ? String(st.age) : B;
+  const art = (/^8/.test(age) || age === '11' || age === '18') ? 'an' : 'a';
+
+  let cc = (st.ccEn || '').replace(/\.$/, '');
+  cc = cc ? lowerFirst(cc) : (mod ? lowerFirst(mod.cc[0][1]) : B);
+  const ccPart = /^for\s/.test(cc) ? cc : `with ${cc}`;
+
+  const posList = [], negSpecSys = [], negFluid = [];
+  if (mod) mod.sym.forEach((sym, i) => { if (st.posSpec[i]) posList.push(sym[1]); else negSpecSys.push(sym[2]); });
+  const fluidNegSys = [];
+  FLUID_SYSTEMIC_ITEMS.forEach(fs => {
+    if (st.posFluid[fs.id]) posList.push(fs.pos);
+    else if (fs.isFluid) negFluid.push(fs.neg);
+    else fluidNegSys.push(fs.neg);
+  });
+  const allNegSys = st.stepDone6 || st.stepDone7 ? [...(st.stepDone7 ? fluidNegSys : []), ...(st.stepDone6 ? negSpecSys : [])] : [];
+  const negF = st.stepDone7 ? negFluid : [];
+
+  const priorSentence = st.priorEn === null ? '' :
+    `${Subj} ${st.priorEn || PRIOR_DIRECT}.`;
+
+  let negSentence = '';
+  if (allNegSys.length && negF.length) negSentence = `Pertinent negatives included no ${joinEn(allNegSys, 'or')}; regarding fluid status, ${subj} also denied ${joinEn(negF, 'or')}.`;
+  else if (allNegSys.length) negSentence = `Pertinent negatives included no ${joinEn(allNegSys, 'or')}.`;
+  else if (negF.length) negSentence = `Regarding fluid status, ${subj} denied ${joinEn(negF, 'or')}.`;
+
+  const p1 = [
+    `This is ${art} ${age}-year-old ${genderNoun} who presented to our ${routeText} ${ccPart}.`,
+    priorSentence,
+    st.free5,
+    posList.length ? `The clinical course was associated with ${joinEn(posList, 'and')}.` : '',
+    st.free6, st.free7,
+    negSentence
+  ].filter(Boolean).join(' ');
+
+  const p2Lead = st.route === 'OPD'
+    ? 'At our outpatient department (OPD), pre-admission evaluation revealed '
+    : 'At our emergency department (ER), clinical evaluation revealed ';
+  const findingsText = st.findingsEn.length ? joinEn(st.findingsEn, 'and') : 'clinical findings warranting inpatient management';
+  const dx = st.tentativeDxEn || B;
+  const p2End = `Under the impression of ${dx === B ? B : lowerFirst(dx)}, ${subj} was admitted to our ${st.ward || B} for further ${st.purpose || B}.`;
+  const p2 = [`${p2Lead}${findingsText}.`, st.free8, p2End].filter(Boolean).join(' ');
+
+  const ddx = st.ddxEn.length ? st.ddxEn : [B, B, B];
+  const ddxLines = ddx.map((d, i) => `${i + 1}. ${d}`).join('\n');
+
+  let under = st.underEn.length ? st.underEn.join(', ') : '';
+  if (st.antiEn.length) under = (under ? under + '; ' : 'No known systemic diseases; ') + 'currently on ' + joinEn(st.antiEn, 'and');
+  if (st.free9) under = (under ? under + '; ' : '') + st.free9;
+  if (!under) under = 'Denied any known systemic underlying diseases';
+
+  const pl = (arr) => arr.length ? capFirst(arr.join('; ')) + '.' : 'None specified.';
+
+  const note = [
+    'PRESENT ILLNESS:',
+    p1,
+    '',
+    p2,
+    '',
+    'DIFFERENTIAL DIAGNOSIS:',
+    ddxLines,
+    '',
+    'ASSESSMENT & PLAN:',
+    'Assessment:',
+    `1. Tentative Diagnosis: ${dx}`,
+    `2. Underlying Diseases: ${capFirst(under)}`,
+    '',
+    'Plan:',
+    `- Diagnostic: ${pl(st.planDx)}`,
+    `- Therapeutic: ${pl(st.planTx)}`,
+    `- Educational: ${pl(st.planEd)}`
+  ].join('\n');
+  // 最終 CJK 過濾：確保 0% 中文殘留
+  return note.split('\n').map(l => l.replace(CJK_ALL, '').replace(/[“”"「」『』]/g, '').replace(/ {2,}/g, ' ').replace(/ +([,.;])/g, '$1')).join('\n');
+}
+</script><script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sp=s=>s?s.split('|'):[];
+const list=a=>a.length<2?(a[0]||''):a.length==2?a[0]+' and '+a[1]:a.slice(0,-1).join(', ')+', and '+a[a.length-1];
+const listOr=a=>a.length<2?(a[0]||''):a.length==2?a[0]+' or '+a[1]:a.slice(0,-1).join(', ')+', or '+a[a.length-1];
+const FEM=/vaginal|menstru|breastfeed|cervical motion|pregnan|ovari|ectopic|pelvic inflammatory/i;
+const fx=a=>S.sex=='M'?a.filter(x=>!FEM.test(x)):a;
+const PMH='hypertension|diabetes mellitus|coronary artery disease|chronic kidney disease|end-stage renal disease on hemodialysis|liver cirrhosis|chronic hepatitis B/C|COPD/asthma|malignancy|stroke';
+const DISPO={ER:'admitted to the ward for further management|admitted to the ICU|sent to the OR for emergency surgery|observed at the ER|discharged with OPD follow-up',OPD:'arrange admission for elective surgery|arrange admission for Port-A implantation and neoadjuvant CCRT|arrange admission for scheduled chemotherapy|arrange further examinations and follow up at OPD|keep conservative treatment and follow up at OPD|refer to another specialty'};
+const STEPS=['情境','主訴','症狀','檢查','診斷','計畫','病歷'];
+const BOT=['這位病人是急診還是門診？請填基本資料（勿填姓名、身分證、病歷號）。可輸入中文，會自動轉英文。','請輸入主訴（例：RLQ pain、右上腹痛），或直接選下方常見外科主訴。','請點選症狀特徵、伴隨症狀與體液狀態。沒點到的會寫成 denied（負性症狀）。','請填檢查結果。PE 沒點到的會寫成 no …；Lab / Image 可點建議句再修改。','請確認 differential diagnosis（至少三個）並選 tentative diagnosis。住院病歷格式另需選收治單位與目的。','Plan 已依指引帶入，📖 標示該項出處；請勾選或增修 diagnostic / therapeutic / educational 項目。','病歷完成，可切換格式、直接修改後複製。'];
+
+// ---- 併入：把病歷聊天機器人的 9 個模組轉成主訴範本 ----
+const ADD=[[3,'大腸直腸外科','Admission for chemotherapy / CCRT / Port-A (GI cancer)','chemo|ccrt|port-a|port a|化療|人工血管|放療|直腸癌|大腸癌|胃癌|胰臟癌|neoadjuvant',1],
+[5,'神經外科','Brain tumor / seizure / hydrocephalus','brain tumor|meningioma|glioma|seizure|hydroceph|腦瘤|腦膜瘤|膠質瘤|癲癇|水腦',0],
+[8,'胸腔外科','Pleural effusion / empyema / hemothorax','empyema|effusion|hemothorax|膿胸|血胸|積水|積液',0],
+[9,'胸腔外科','Chest wall trauma / rib fractures','rib|flail|chest trauma|chest wall|肋骨|胸部外傷|連枷胸',0],
+[12,'心臟血管外科','Limb ischemia / dialysis access / varicose veins','limb|claudication|paod|ischemi|fistula|avf|avg|thrill|varicose|洗腎|廔管|靜脈曲張|跛行|腳冰',0],
+[14,'乳房外科','Admission for breast cancer chemotherapy / Port-A','breast cancer chemo|her2|trastuzumab|乳癌化療|乳癌標靶',1],
+[16,'整形外科','Facial fracture / hand tendon injury','facial|zygoma|mandib|orbital|tendon|顏面|顴骨|下顎|眼眶|肌腱',0],
+[17,'整形外科','Necrotizing infection / diabetic foot / chronic wound','necrotiz|diabetic foot|foot ulcer|gangrene|壞死性|糖尿病足|筋膜炎',0],
+[18,'整形外科','Aesthetic surgery','blepharo|eyelid|rhinoplasty|augmentation|abdominoplasty|scar|眼瞼|眼袋|隆鼻|隆乳|縮乳|拉皮|疤痕',1]];
+const IMG_RE=/\bCT\b|CTA|MRI|X-ray|sonograph|ultrason|angiograph|echocardiograph|PET|colonoscop|EGD|biopsy|DSA|duplex|fistulograph|mammograph|DEXA|NCV|Doppler|imaging|ductograph|immunohisto|staging|pathology/i;
+const LAB_RE=/elevated|count|level|LVEF|ANC|CEA|HBsAg|lipase|troponin|hyperkal|hyperglyc|hypoalbumin|LRINEC|D-dimer|creatine|ECOG|bone marrow|hepatic|culture|ECG/i;
+const PE_RE=/tenderness|crepitus|murmur|pulse|breath sound|sign\b|deformity|movement|tone|sensation|discrimination|flexion|stiffness|deficit|anisocoria|mass|lymphadenopathy|ulceration|erythema|fluctuant|edema|crackles|swelling|straight leg|GCS|Cushing|hypoxemia|hypotension|tachycardia|fever|bruit|thrill|deviation|limb|weakness|dehydration|cough impulse/i;
+const uniq=a=>[...new Set(a)];
+const at=C.findIndex(x=>x.id=='oth');
+ADD.forEach(([mi,spz,n,kw,soft],k)=>{
+  const m=MODULES[mi];const find=uniq([...m.er,...m.opd].map(x=>x[1])).filter(x=>!/^stable vital signs|^no acute/.test(x));
+  const img=find.filter(x=>IMG_RE.test(x)),rest=find.filter(x=>!IMG_RE.test(x));
+  const lab=rest.filter(x=>LAB_RE.test(x)&&!PE_RE.test(x)),pe=rest.filter(x=>!lab.includes(x)&&PE_RE.test(x)),oth=rest.filter(x=>!lab.includes(x)&&!pe.includes(x));
+  const dxn=m.dx.map(x=>x[1]);const plan={d:m.plan.dx.map(x=>capFirst(x[1])).join('|'),t:m.plan.tx.map(x=>capFirst(x[1])).join('|'),e:m.plan.ed.map(x=>capFirst(x[1])).join('|')};
+  const allTxt=[...find,...m.plan.dx,...m.plan.tx,...m.plan.ed].map(x=>typeof x=='string'?x:x[1]);
+  const rk=uniq(allTxt.flatMap(refsFor));
+  C.splice(at+k,0,{id:'m'+mi,sp:spz,n,kw,soft:!!soft,
+    ch:soft?[]:[['Onset','sudden|gradual','{} in onset']],
+    sy:m.sym.map(x=>x[1]).join('|'),hx:'',pe:pe.join('|'),lab:lab.join('|'),img:[...img,...oth].join('|'),
+    ddx:uniq([...dxn,...m.ddx.map(x=>x[1])]).join('|'),on:m.ddx.slice(0,4).map(x=>x[1]).filter(x=>!dxn.includes(x)),
+    dx:Object.fromEntries(dxn.map(d=>[d,plan])),
+    ref:rk.map(r=>[REFS[r][1],REFS[r][2]])});
+});
+
+// ---- 文獻標籤 ----
+const tags=x=>{const r=refsFor(x);return r.length?`<span class="rt">${r.map(k=>'📖 '+esc(REFS[k][0])).join(' ')}</span>`:''};
+function refList(c){
+  const m=new Map();c.ref.forEach(r=>m.set(r[1]||r[0],r));
+  const txt=[...sp(c.pe),...sp(c.lab),...sp(c.img),...Object.values(S.plan).flat().map(p=>p.x)];
+  uniq(txt.flatMap(refsFor)).forEach(k=>{const r=REFS[k];const key=r[2]||r[1];if(![...m.values()].some(v=>v[1]&&v[1]==r[2]))m.set(key,[`${r[0]}：${r[1]}`,r[2]])});
+  return [...m.values()];
+}
+const refCard=c=>{const r=refList(c);return r.length?`<section class="card"><h2>參考指引（${r.length}）</h2><ol class="refs">${r.map(x=>`<li>${x[1]?`<a href="${esc(x[1])}" target="_blank" rel="noopener">${esc(x[0])}</a>`:esc(x[0])}</li>`).join('')}</ol></section>`:''};
+
+// ---- 中翻英 + PHI ----
+const PHI_RE=/[A-Za-z]\s?[0-9]{9}|\d{8,}/;
+const T=x=>{if(!x)return '';return String(x).split('\n').map(l=>CJK_RE.test(l)?translateClinicalNoteOffline(l,S.sex||'M',false).en:l).filter(Boolean).join('\n')};
+const phi=new Set();
+function phiCheck(el){const bad=PHI_RE.test(el.value)&&el.id!='age'&&!el.dataset.vs;bad?phi.add(el.id||el.dataset.np):phi.delete(el.id||el.dataset.np);el.classList.toggle('bad',bad);$('#phi').hidden=!phi.size;return bad}
+function tp(el){
+  if(!el||el.id=='final'||el.id=='age'||el.dataset.vs)return;
+  let box=el.nextElementSibling&&el.nextElementSibling.classList.contains('tpv')?el.nextElementSibling:null;
+  const on=CJK_RE.test(el.value)&&!el.classList.contains('bad');
+  if(!on){if(box)box.remove();return}
+  if(!box){box=document.createElement('div');box.className='tpv';el.after(box)}
+  const r=translateClinicalNoteOffline(el.value.split('\n').join('，'),S.sex||'M',false);
+  box.innerHTML=`<b>英文：</b>${esc(T(el.value))}${r.unknown.length?`<br><small>未收錄詞已略過：${esc(r.unknown.join('、'))}（可在第 7 步全文修改）</small>`:''}`;
+}
+
+const S={set:'ER',fmt:'er',age:'',sex:'',pmh:new Set(),pmhx:'',ac:false,alg:'NKDA',ophx:'',cid:null,cc:'',dur:'',ch:{},sy:new Set(),syx:[],hx:new Set(),fl:new Set(),vs:{},pe:new Set(),pex:[],lab:'',img:'',cons:'',rec:'',dispo:'',ddx:[],dxOn:new Set(),tdx:'',tmod:'',ward:'general ward',purpose:'surgical intervention',plan:{d:[],t:[],e:[]},step:0,edited:false};
+const FL=FLUID_SYSTEMIC_ITEMS.filter(f=>f.isFluid);
+const cur=()=>C.find(c=>c.id==S.cid);
+function pickC(id){S.cid=id;const c=cur();S.ch={};S.sy=new Set();S.syx=[];S.hx=new Set();S.fl=new Set();S.pe=new Set();S.pex=[];S.lab='';S.img='';S.ddx=sp(c.ddx);S.dxOn=new Set(c.on||S.ddx);S.tdx=S.ddx[0]||'';S.tmod='';
+  const mi=c.id[0]=='m'?MODULES[+c.id.slice(1)]:null;if(mi)S.purpose=PURPOSES[mi.purpose][1];loadPlan();}
+function loadPlan(){const c=cur();const p=(c&&c.dx[S.tdx])||{d:'',t:'',e:''};const on=!(c&&c.soft);
+  S.plan={d:[{x:capFirst(GENERIC_DX[0][1]),on:true},...sp(p.d).map(x=>({x,on})),...GENERIC_DX.slice(1).map(g=>({x:capFirst(g[1]),on:false}))],
+    t:[...sp(p.t).map(x=>({x,on})),...GENERIC_TX.map(g=>({x:capFirst(g[1]),on:false}))],
+    e:[...sp(p.e).map(x=>({x,on})),...GENERIC_ED.slice(1).map(g=>({x:capFirst(g[1]),on:false}))]};}
+function match(txt){const t=txt.toLowerCase();if(!t.trim())return null;let best=null,bs=0;for(const c of C){if(!c.kw)continue;let s=0;for(const k of c.kw.split('|'))if(k&&t.includes(k))s+=k.length;if(s>bs){bs=s;best=c}}return best;}
+function chips(arr,isOn,attr,neg){return arr.map(x=>`<button type="button" class="chip${isOn(x)?' on':(neg?' neg':'')}" data-${attr}="${esc(x)}" aria-pressed="${!!isOn(x)}">${esc(x)}${tags(x)}</button>`).join('');}
+function renderSteps(){$('#steps').innerHTML=STEPS.map((s,i)=>`<button type="button" data-go="${i}" class="${i==S.step?'on':(i<S.step?'done':'')}">${i+1}. ${s}</button>`).join('');}
+function navBtns(){const last=S.step==STEPS.length-1;const can=S.step!=1||S.cid;return `<div class="nav"><button type="button" class="btn ghost" data-go="${S.step-1}" ${S.step?'':'disabled'}>上一步</button>${last?'<button type="button" class="btn" id="cp2">複製病歷</button>':`<button type="button" class="btn" data-go="${S.step+1}" ${can?'':'disabled'}>下一步</button>`}</div>`;}
+const fmtBar=()=>`<div class="fmt"><span>輸出格式</span><button type="button" class="chip ${S.fmt=='er'?'on':''}" data-fmt="er">${S.set} note</button><button type="button" class="chip ${S.fmt=='adm'?'on':''}" data-fmt="adm">住院病歷 Admission note</button></div>`;
+function stage(){
+ const c=cur();let h=`<div class="bot"><b>Rx</b><p>${BOT[S.step]}</p></div>`;
+ if(S.step==0){
+  h+=`<section class="card"><div class="big"><button type="button" class="er ${S.set=='ER'?'on':''}" data-set="ER">急診 ER<small>PI 含 ER vital signs、PE、lab、image、consult、recommendation</small></button><button type="button" class="op ${S.set=='OPD'?'on':''}" data-set="OPD">門診 OPD<small>PI 含 PE、lab、image、病理、分期、化療前評估</small></button></div>
+  <div class="row" style="margin-top:12px"><div><label class="f" for="age">年齡</label><input id="age" inputmode="numeric" value="${esc(S.age)}" placeholder="例：45"></div><div><label class="f" for="sex">性別</label><select id="sex"><option value="">未選</option><option value="M" ${S.sex=='M'?'selected':''}>Male</option><option value="F" ${S.sex=='F'?'selected':''}>Female</option></select></div></div>
+  <h3>Past medical history（點選有的）</h3><div class="chips">${chips(sp(PMH),x=>S.pmh.has(x),'pmh')}</div>
+  <label class="f" for="pmhx">其他病史（中英皆可）</label><input id="pmhx" value="${esc(S.pmhx)}" placeholder="例：gout、去年做過膽囊切除">
+  <div class="row"><div><label class="f" for="alg">Allergy</label><input id="alg" value="${esc(S.alg)}"></div><div><label class="f" for="ophx">Operation history</label><input id="ophx" value="${esc(S.ophx)}" placeholder="例：s/p C/S in 2015"></div></div>
+  <div class="chips" style="margin-top:10px"><button type="button" class="chip ${S.ac?'on':''}" id="ac">使用抗凝血 / 抗血小板藥物</button></div></section>`;
+ }else if(S.step==1){
+  const m=match(S.cc);
+  const g={};for(const x of C){(g[x.sp]=g[x.sp]||[]).push(x)}
+  h+=`<section class="card"><div class="row"><div style="grid-column:span 2"><label class="f" for="cc">Chief complaint</label><input id="cc" value="${esc(S.cc)}" placeholder="例：RLQ pain、右上腹痛"></div><div><label class="f" for="dur">Duration</label><input id="dur" value="${esc(S.dur)}" placeholder="例：3 days、3天"></div></div>
+  ${m&&m.id!=S.cid?`<p class="hint" style="margin-top:8px">建議範本：<button type="button" class="chip add" data-c="${m.id}">${esc(m.sp)}｜${esc(m.n)}</button></p>`:''}
+  ${c?`<p class="hint" style="margin-top:8px">目前範本：<b>${esc(c.sp)}｜${esc(c.n)}</b></p>`:'<p class="hint" style="margin-top:8px">尚未選範本。輸入主訴後會自動建議，或從下方選擇。</p>'}</section>
+  <section class="card"><h2>常見外科主訴</h2>${Object.keys(g).map(k=>`<div class="grp">${esc(k)}</div><div class="chips">${g[k].map(x=>`<button type="button" class="chip ${x.id==S.cid?'on':''}" data-c="${x.id}">${esc(x.n)}</button>`).join('')}</div>`).join('')}</section>`;
+ }else if(S.step==2){
+  h+=(c.ch.length?`<section class="card"><h2>症狀特徵</h2>${c.ch.map((g,gi)=>`<div class="grp">${esc(g[0])}</div><div class="chips">${chips(sp(g[1]),x=>(S.ch[gi]||[]).includes(x),'ch'+gi)}</div>`).join('')}</section>`:'')+
+  `<section class="card"><h2>伴隨症狀</h2><div class="legend"><span>實線＝有（positive）</span><span>虛線＝未點，將寫成 denied</span></div><div class="chips">${chips(fx(sp(c.sy)).concat(S.syx),x=>S.sy.has(x),'sy',1)}<button type="button" class="chip add" id="addsy">＋ 其他症狀（中英皆可）</button></div>
+  ${c.hx?`<h3>相關病史 / 危險因子</h3><div class="chips">${chips(fx(sp(c.hx)),x=>S.hx.has(x),'hx',1)}</div>`:''}
+  <h3>體液狀態 Fluid status</h3><div class="chips">${chips(FL.map(f=>f.pos),x=>S.fl.has(x),'fl',1)}<button type="button" class="chip add" id="flnone">⚡ 全無（皆列為負性）</button></div></section>`;
+ }else if(S.step==3){
+  if(S.set=='ER'){const v=[['bt','BT (°C)'],['hr','HR (bpm)'],['rr','RR (/min)'],['sbp','SBP'],['dbp','DBP'],['spo2','SpO2 (%)'],['gcs','GCS (E_V_M_)'],['nrs','Pain NRS']];
+   h+=`<section class="card"><h2>ER vital signs</h2><div class="row">${v.map(([k,l])=>`<div><label class="f" for="vs_${k}">${l}</label><input id="vs_${k}" data-vs="${k}" value="${esc(S.vs[k]||'')}"></div>`).join('')}</div></section>`;}
+  h+=`<section class="card"><h2>Physical examination</h2><div class="legend"><span>實線＝有</span><span>虛線＝未點，將寫成 no …</span></div><div class="chips">${chips(fx(sp(c.pe)).concat(S.pex),x=>S.pe.has(x),'pe',1)}<button type="button" class="chip add" id="addpe">＋ 其他 PE</button></div></section>
+  <section class="card"><h2>Laboratory</h2><div class="chips">${chips(sp(c.lab),()=>0,'lab')}</div><textarea id="lab" style="margin-top:8px" placeholder="點上方建議句或直接輸入（中英皆可），例：WBC 15,200/uL, CRP 8.2 mg/dL">${esc(S.lab)}</textarea>
+  <h3>Image / 病理 / 其他檢查</h3><div class="chips">${chips(sp(c.img),()=>0,'img')}</div><textarea id="img" style="margin-top:8px" placeholder="點上方建議句或直接輸入，例：外院MRI發現L4-5 HIVD壓迫神經">${esc(S.img)}</textarea></section>`;
+  if(S.set=='ER')h+=`<section class="card"><h2>Consult & recommendation</h2><label class="f" for="cons">Consult</label><input id="cons" value="${esc(S.cons)}" placeholder="例：GS / Urology"><label class="f" for="rec">Recommendation</label><textarea id="rec" placeholder="例：suggest admission for laparoscopic appendectomy">${esc(S.rec)}</textarea></section>`;
+  h+=`<section class="card"><h2>${S.set=='ER'?'Disposition':'OPD 安排'}</h2><select id="dispo"><option value="">未選</option>${sp(DISPO[S.set]).map(x=>`<option ${x==S.dispo?'selected':''}>${esc(x)}</option>`).join('')}</select></section>`;
+ }else if(S.step==4){
+  const n=S.ddx.filter(x=>S.dxOn.has(x)).length;
+  h+=`<section class="card"><h2>Differential diagnosis</h2><p class="hint">點選要列入的診斷（至少 3 個）。</p><div class="chips">${chips(S.ddx,x=>S.dxOn.has(x),'ddx',1)}<button type="button" class="chip add" id="addddx">＋ 其他診斷（中英皆可）</button></div>${n<3?`<p class="warnbox">目前只有 ${n} 個，請至少選 3 個。</p>`:''}</section>
+  <section class="card"><h2>Tentative diagnosis</h2><p class="hint">有指引 plan 的診斷：${Object.keys(c.dx).map(esc).join('、')||'無（請於下一步自行填寫）'}</p><select id="tdx">${S.ddx.map(x=>`<option ${x==S.tdx?'selected':''}>${esc(x)}</option>`).join('')}</select><label class="f" for="tmod">補充描述（選填，中英皆可）</label><input id="tmod" value="${esc(S.tmod)}" placeholder="例：TG18 Grade II、右側、cT3N1M0"></section>
+  <section class="card"><h2>住院病歷用：收治單位與目的</h2><p class="hint">選「住院病歷 Admission note」格式時，結尾句為 Under the impression of …, admitted to our [單位] for further [目的].</p><div class="row"><div><label class="f" for="ward">收治單位</label><select id="ward">${WARDS.map(w=>`<option value="${esc(w[1])}" ${S.ward==w[1]?'selected':''}>${esc(w[0])}</option>`).join('')}</select></div><div><label class="f" for="purpose">住院目的</label><select id="purpose">${PURPOSES.map(p=>`<option value="${esc(p[1])}" ${S.purpose==p[1]?'selected':''}>${esc(p[0])}</option>`).join('')}</select></div></div></section>`;
+ }else if(S.step==5){
+  const TT={d:'Diagnostic',t:'Therapeutic',e:'Educational'};
+  h+=Object.keys(TT).map(k=>`<section class="card plan"><h2>${TT[k]}</h2><ul>${S.plan[k].map((p,i)=>`<li><button type="button" class="chip ${p.on?'on':'neg'}" data-pl="${k}${i}" aria-pressed="${p.on}">${esc(p.x)}${tags(p.x)}</button></li>`).join('')}</ul><div class="row" style="margin-top:6px"><input id="np_${k}" data-np="${k}" placeholder="新增 ${TT[k]} 項目（中英皆可）"><button type="button" class="btn ghost" data-np="${k}">新增</button></div></section>`).join('');
+  h+=refCard(c);
+ }else{
+  h+=`<section class="card">${fmtBar()}<textarea id="final" aria-label="病歷全文">${esc(S.edited?S.fin:fullNote())}</textarea><p class="hint">可直接修改；回到前面步驟改選項會重新產生並覆蓋此處修改。輸出已自動過濾中文字元。</p></section>`;
+  h+=refCard(c);
+ }
+ h+=navBtns();
+ $('#stage').innerHTML=h;renderSteps();
+ $('#mode').textContent=S.set;$('#mode').className='tag'+(S.set=='ER'?' er':'');
+ document.querySelectorAll('#stage input:not([type=number]),#stage textarea').forEach(el=>{if(PHI_RE.test(el.value))phiCheck(el);tp(el)});
+ upd();
+}
+// 共用：由狀態整理各段英文
+function parts(){
+ const c=cur();const He=S.sex=='M'?'He':S.sex=='F'?'She':'The patient';
+ const pm=[...S.pmh];if(S.pmhx)pm.push(T(S.pmhx));
+ const dur=T(S.dur).replace(/^for\s+/,'');
+ const cc=(T(S.cc)||(c?c.n:'___'))+(dur?' for '+dur:'');
+ const P={He,he:He=='The patient'?'the patient':He.toLowerCase(),sx:S.sex=='M'?'male':S.sex=='F'?'female':'patient',pm,cc};
+ if(!c)return P;
+ P.cs=c.ch.map((g,gi)=>{const a=S.ch[gi]||[];return a.length?g[2].replace('{}',list(a)):''}).filter(Boolean);
+ const all=fx(sp(c.sy)).concat(S.syx);P.pos=all.filter(x=>S.sy.has(x));P.neg=all.filter(x=>!S.sy.has(x));
+ const hx=fx(sp(c.hx));P.hp=hx.filter(x=>S.hx.has(x));P.hn=hx.filter(x=>!S.hx.has(x));
+ P.flp=FL.filter(f=>S.fl.has(f.pos)).map(f=>f.pos);P.fln=FL.filter(f=>!S.fl.has(f.pos)).map(f=>f.neg);
+ const v=S.vs;P.vv=[v.bt&&`BT ${v.bt}°C`,v.hr&&`HR ${v.hr} bpm`,v.rr&&`RR ${v.rr}/min`,(v.sbp||v.dbp)&&`BP ${v.sbp||'_'}/${v.dbp||'_'} mmHg`,v.spo2&&`SpO2 ${v.spo2}%`,v.gcs&&`GCS ${v.gcs}`,v.nrs&&`pain NRS ${v.nrs}/10`].filter(Boolean);
+ const pa=fx(sp(c.pe)).concat(S.pex);P.pa=pa;P.pp=pa.filter(x=>S.pe.has(x));P.pn=c.soft?[]:pa.filter(x=>!S.pe.has(x));
+ P.lab=T(S.lab.trim()).replace(/\n+/g,'; ').replace(/\.$/,'');P.img=T(S.img.trim()).replace(/\n+/g,'; ').replace(/\.$/,'');
+ P.cons=T(S.cons.trim());P.rec=T(S.rec.trim()).replace(/\.$/,'');
+ P.td=S.tdx+(S.tmod?', '+T(S.tmod):'');
+ P.dd=S.ddx.filter(x=>S.dxOn.has(x));
+ return P;
+}
+function note(){
+ const c=cur();const P=parts();const {He}=P;
+ let L=[];L.push((S.set=='ER'?'[Surgical ER Note]':'[Surgical OPD Note]'),'','Chief Complaint:',P.cc,'','Present Illness:');
+ let pi=`This ${S.age?S.age+'-year-old ':''}${P.sx} ${P.pm.length?'with a history of '+list(P.pm):'with no known systemic disease'} ${S.set=='ER'?'presented to our ER':'came to our OPD'} with ${P.cc}.`;
+ if(c){
+  if(P.cs.length)pi+=` The symptom was ${P.cs.join(', ')}.`;
+  const pos=[...P.pos,...P.flp];
+  if(pos.length)pi+=` Associated symptoms included ${list(pos)}.`;
+  if(P.neg.length)pi+=` ${He} denied ${listOr(P.neg)}.`;
+  if(P.hp.length)pi+=` Relevant history: ${list(P.hp)}.`;
+  if(P.hn.length)pi+=` No ${listOr(P.hn)}.`;
+  if(P.fln.length&&S.flTouched)pi+=` Regarding fluid status, ${P.he} denied ${listOr(P.fln)}.`;
+  if(S.ac&&!P.hp.some(x=>/anticoag/.test(x)))pi+=` ${He} was taking anticoagulant/antiplatelet medication.`;
+  if(S.set=='ER')pi+=`\n\nAt our ER, vital signs were ${P.vv.length?P.vv.join(', '):'___'}.`;
+  if(P.pa.length)pi+=`${S.set=='ER'?' ':'\n\n'}Physical examination revealed ${P.pp.length?list(P.pp):'no remarkable positive finding'}${P.pn.length?'; there was no '+listOr(P.pn):''}.`;
+  if(P.lab)pi+=` Laboratory data showed ${P.lab}.`;
+  if(P.img)pi+=` Imaging studies: ${P.img}.`;
+  if(S.set=='ER'&&P.cons)pi+=` ${P.cons} was consulted${P.rec?', and the recommendation was: '+P.rec:''}.`;
+  else if(S.set=='ER'&&P.rec)pi+=` Recommendation: ${P.rec}.`;
+  if(S.set=='ER')pi+=` Under the impression of ${P.td||'___'}, ${P.he} was ${S.dispo||'___'}.`;
+  else pi+=` Under the impression of ${P.td||'___'}, we will ${S.dispo||'___'}.`;
+ }
+ L.push(pi,'','Past History:',`- Medical: ${P.pm.length?P.pm.join(', '):'denied'}`,`- Surgical: ${T(S.ophx)||'denied'}`,`- Anticoagulant/antiplatelet: ${S.ac?'yes':'no'}`,`- Allergy: ${T(S.alg)||'NKDA'}`);
+ if(c){
+  L.push('','Differential Diagnosis:',...P.dd.map((x,i)=>`${i+1}. ${x}`));
+  L.push('','Tentative Diagnosis:',P.td);
+  const TT={d:'Diagnostic',t:'Therapeutic',e:'Educational'};
+  L.push('','Plan:');for(const k in TT){L.push(`${TT[k]}:`);const a=S.plan[k].filter(p=>p.on);L.push(...(a.length?a.map(p=>'- '+p.x):['- ___']));}
+ }
+ return L.join('\n');
+}
+// 住院病歷格式（PRESENT ILLNESS 起頭、ER/OPD 分流結尾句、純診斷名 DDx、三分法 Plan）
+function noteAdm(){
+ const c=cur();const P=parts();
+ const age=S.age||'___';const art=(/^8/.test(age)||age=='11'||age=='18')?'an':'a';
+ const ccIn=/^for\s/i.test(P.cc)?P.cc:'with '+lowerFirst(P.cc);
+ let p1=`This is ${art} ${age}-year-old ${P.sx} who presented to our ${S.set=='ER'?'emergency department (ER)':'outpatient department (OPD)'} ${ccIn}.`;
+ let p2='';
+ if(c){
+  if(P.cs.length)p1+=` The symptom was ${P.cs.join(', ')}.`;
+  const pos=[...P.pos,...P.flp];if(pos.length)p1+=` The clinical course was associated with ${list(pos)}.`;
+  if(P.hp.length)p1+=` Relevant history included ${list(P.hp)}.`;
+  const neg=[...P.neg,...P.hn];const fln=S.flTouched?P.fln:[];
+  if(neg.length&&fln.length)p1+=` Pertinent negatives included no ${listOr(neg)}; regarding fluid status, ${P.he} also denied ${listOr(fln)}.`;
+  else if(neg.length)p1+=` Pertinent negatives included no ${listOr(neg)}.`;
+  else if(fln.length)p1+=` Regarding fluid status, ${P.he} denied ${listOr(fln)}.`;
+  const f=[];
+  if(S.set=='ER'&&P.vv.length)f.push(`vital signs of ${P.vv.join(', ')}`);
+  if(P.pp.length)f.push(`physical examination showing ${list(P.pp)}`);
+  if(P.lab)f.push(`laboratory data showing ${P.lab}`);
+  if(P.img)f.push(`examinations showing ${P.img}`);
+  p2=S.set=='ER'?'At our emergency department (ER), clinical evaluation revealed ':'At our outpatient department (OPD), pre-admission evaluation revealed ';
+  p2+=(f.length?f.join('; '):'clinical findings warranting inpatient management')+'.';
+  if(P.pn.length)p2+=` There was no ${listOr(P.pn)}.`;
+  if(S.set=='ER'&&P.cons)p2+=` ${P.cons} was consulted${P.rec?', and the recommendation was: '+P.rec:''}.`;
+  p2+=` Under the impression of ${P.td?lowerFirst(P.td):'___'}, ${P.he} was admitted to our ${S.ward} for further ${S.purpose}.`;
+ }
+ let under=P.pm.length?capFirst(P.pm.join(', ')):'';
+ if(S.ac)under=(under?under+'; ':'No known systemic diseases; ')+'currently on anticoagulant/antiplatelet medication';
+ if(!under)under='Denied any known systemic underlying diseases';
+ const pl=k=>{const a=S.plan[k].filter(p=>p.on).map(p=>p.x.replace(/\.$/,''));return a.length?a.join('; ')+'.':'___'};
+ return ['PRESENT ILLNESS:',p1,'',p2,'','DIFFERENTIAL DIAGNOSIS:',...(c?P.dd:['___']).map((x,i)=>`${i+1}. ${x}`),'','ASSESSMENT & PLAN:','Assessment:',`1. Tentative Diagnosis: ${P.td||'___'}`,`2. Underlying Diseases: ${under}`,'','Plan:',`- Diagnostic: ${pl('d')}`,`- Therapeutic: ${pl('t')}`,`- Educational: ${pl('e')}`].join('\n');
+}
+const fullNote=()=>(S.fmt=='adm'?noteAdm():note()).split('\n').map(l=>l.replace(CJK_ALL,'').replace(/ {2,}/g,' ')).join('\n');
+function upd(){const t=S.edited&&S.step==6?S.fin:fullNote();$('#note').textContent=t;$('#cjk').textContent=`中文字元 ${(t.match(CJK_ALL)||[]).length}`;}
+async function copy(btn){const t=S.step==6&&$('#final')?$('#final').value:fullNote();try{await navigator.clipboard.writeText(t);btn.textContent='已複製';}catch(e){const ta=$('#final')||document.createElement('textarea');if(!ta.isConnected){ta.value=t;document.body.append(ta)}ta.select();try{document.execCommand('copy');btn.textContent='已複製'}catch(_){btn.textContent='請手動選取複製'}if(ta.id!='final')ta.remove();}setTimeout(()=>btn.textContent=btn.id=='cp1'?'複製':'複製病歷',1600);}
+function addItem(label,cb){const box=document.createElement('div');box.className='row';box.style.marginTop='8px';box.innerHTML=`<input placeholder="${esc(label)}"><button type="button" class="btn ghost">加入</button>`;const [i,b]=box.children;const go=()=>{const v=i.value.trim();if(!v)return;if(PHI_RE.test(v)){$('#phi').hidden=false;i.classList.add('bad');return}cb(T(v));stage();};b.onclick=go;i.onkeydown=e=>{if(e.key=='Enter')go()};i.oninput=()=>tp(i);return box;}
+document.addEventListener('click',e=>{
+ const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+ if(t.id=='fab'){$('#pv').scrollIntoView({behavior:'smooth',block:'start'});return}
+ if(t.id=='cp1'||t.id=='cp2'){copy(t);return}
+ if(d.go!==undefined){const g=+d.go;if(g>1&&!S.cid){S.step=1;stage();return}S.edited=false;S.step=Math.max(0,Math.min(6,g));stage();window.scrollTo({top:0});return}
+ if(d.fmt){S.fmt=d.fmt;S.edited=false;stage();return}
+ if(d.set){S.set=d.set;S.dispo='';S.fmt=S.fmt=='adm'?'adm':'er';stage();return}
+ if(d.pmh){S.pmh.has(d.pmh)?S.pmh.delete(d.pmh):S.pmh.add(d.pmh);stage();return}
+ if(t.id=='ac'){S.ac=!S.ac;stage();return}
+ if(t.id=='flnone'){S.fl=new Set();S.flTouched=true;stage();return}
+ if(d.c){pickC(d.c);const c=cur();if(!S.cc||C.some(x=>x.n==S.cc))S.cc=c.id=='oth'?'':c.n;stage();return}
+ for(const k in d){if(/^ch\d+$/.test(k)){const gi=k.slice(2);const a=S.ch[gi]=S.ch[gi]||[];const v=d[k];const i=a.indexOf(v);i<0?a.push(v):a.splice(i,1);stage();return}}
+ const tog=(set,v)=>{set.has(v)?set.delete(v):set.add(v);stage()};
+ if(d.sy){tog(S.sy,d.sy);return} if(d.hx){tog(S.hx,d.hx);return} if(d.pe){tog(S.pe,d.pe);return}
+ if(d.fl){S.flTouched=true;tog(S.fl,d.fl);return}
+ if(d.ddx){tog(S.dxOn,d.ddx);return}
+ if(d.lab||d.img){const k=d.lab?'lab':'img';S[k]=(S[k].trim()?S[k].trim()+'\n':'')+(d.lab||d.img);stage();return}
+ if(d.pl){const k=d.pl[0],i=+d.pl.slice(1);S.plan[k][i].on=!S.plan[k][i].on;stage();return}
+ if(d.np&&t.tagName=='BUTTON'){const i=$('#np_'+d.np);const v=i.value.trim();if(v&&!PHI_RE.test(v)){S.plan[d.np].push({x:capFirst(T(v)),on:true});stage()}return}
+ if(t.id=='addsy'){t.replaceWith(addItem('輸入症狀（中英皆可）',v=>{S.syx.push(v);S.sy.add(v)}));return}
+ if(t.id=='addpe'){t.replaceWith(addItem('輸入 PE 發現（中英皆可）',v=>{S.pex.push(v);S.pe.add(v)}));return}
+ if(t.id=='addddx'){t.replaceWith(addItem('輸入診斷（中英皆可）',v=>{v=capFirst(v);S.ddx.push(v);S.dxOn.add(v)}));return}
+});
+document.addEventListener('input',e=>{
+ const t=e.target;const id=t.id;
+ if(t.matches('#stage input:not([type=number]),#stage textarea')&&id!='final'){const bad=phiCheck(t);tp(t);if(bad){if(id in S&&typeof S[id]=='string')S[id]='';upd();return}}
+ if(id=='age'){S.age=t.value.replace(/\D/g,'').slice(0,3)}
+ else if(['pmhx','alg','ophx','dur','lab','img','cons','rec','tmod'].includes(id))S[id]=t.value;
+ else if(id=='cc'){S.cc=t.value;const m=match(S.cc);if(m&&!S.cid){pickC(m.id);stage();const i=$('#cc');i.focus();i.setSelectionRange(i.value.length,i.value.length);return}}
+ else if(t.dataset.vs)S.vs[t.dataset.vs]=t.value;
+ else if(id=='final'){S.edited=true;S.fin=t.value;if(PHI_RE.test(t.value))$('#phi').hidden=false;}
+ upd();
+});
+document.addEventListener('change',e=>{
+ const t=e.target;
+ if(t.id=='sex'){S.sex=t.value;upd()}
+ if(t.id=='dispo'){S.dispo=t.value;upd()}
+ if(t.id=='ward'){S.ward=t.value;upd()}
+ if(t.id=='purpose'){S.purpose=t.value;upd()}
+ if(t.id=='tdx'){S.tdx=t.value;loadPlan();upd()}
+ if(t.id=='cc'){const m=match(S.cc);const r=/\s+for\s+(.+)$/i.exec(S.cc);if(r&&!S.dur){S.dur=r[1];S.cc=S.cc.slice(0,r.index)}if(m&&!S.cid)pickC(m.id);stage()}
+});
+stage();
+}
+</script>
+</body></html>
